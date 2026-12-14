@@ -159,6 +159,6 @@ p3 <- ggplot(isg_table, aes(support, fraction_isg)) +
   labs(x = "Tools that agree the interaction appears after stimulation",
        y = "Ligands that are interferon-stimulated genes",
        title = "Consensus changes are enriched for known interferon response genes",
-       subtitle = sprintf("MSigDB Hallmark IFN-alpha and IFN-gamma response, Fisher's test 3+ vs fewer tools: p = %.2g", ft$p.value)) +
+       subtitle = sprintf("MSigDB Hallmark IFN-alpha/gamma response genes\nFisher's test, 3+ tools vs fewer: odds ratio %.1f, p = %.2g", ft$estimate, ft$p.value)) +
   theme_classic()
-save_plot(p3, "01_isg_enrichment", width = 7, height = 4.5)
+save_plot(p3, "01_isg_enrichment", width = 8, height = 5)
