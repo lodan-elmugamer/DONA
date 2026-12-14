@@ -101,7 +101,7 @@ liana_tests <- bind_rows(lapply(list_sizes, function(n) {
   dona_ligands <- dona_top %>% distinct(ligand_key, ligand_is_isg)
   liana_ligands <- liana_top %>% distinct(ligand_key, ligand_is_isg)
   test <- fisher.test(matrix(c(sum(dona_ligands$ligand_is_isg), sum(!dona_ligands$ligand_is_isg), sum(liana_ligands$ligand_is_isg), sum(!liana_ligands$ligand_is_isg)), nrow = 2))
-  wilcox <- wilcox.test(dona_top$ligand_log2fc, liana_top$ligand_log2fc)
+  wilcox <- wilcox.test(dona_top$ligand_log2fc, liana_top$ligand_log2fc, exact = FALSE)
   data.frame(list_size = n, dona_isg_ligands = paste0(sum(dona_ligands$ligand_is_isg), "/", nrow(dona_ligands)), liana_isg_ligands = paste0(sum(liana_ligands$ligand_is_isg), "/", nrow(liana_ligands)), isg_odds_ratio = unname(test$estimate), isg_p_value = test$p.value, dona_median_log2fc = median(dona_top$ligand_log2fc, na.rm = TRUE), liana_median_log2fc = median(liana_top$ligand_log2fc, na.rm = TRUE), log2fc_p_value = wilcox$p.value)
 }))
 save_table(liana_tests, "04_dona_vs_liana_tests")
