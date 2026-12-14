@@ -22,6 +22,7 @@ reference:
   - dona_rank_interactions
   - dona_find_overlaps
   - dona_matching_report
+  - dona_consensus_changes
   - dona_classify_changes
   - dona_keep_pairs
   - dona_clean_labels

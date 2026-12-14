@@ -26,7 +26,8 @@ LIANA. They count toward \code{method_count} but not \code{standalone_count}.}
 interaction to be marked as eligible.}
 }
 \value{
-A list with \code{summary} (one row per condition) and \code{gained} (the
+A list with \code{summary} (one row per condition, including how many
+overlaps involving complexes name matching misses) and \code{gained} (the
 overlaps that gene matching finds or supports with more tools than
 name matching does).
 }
