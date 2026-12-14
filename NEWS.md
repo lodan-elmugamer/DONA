@@ -4,6 +4,7 @@
 
 - CellPhoneDB interactions involving protein complexes are no longer dropped. CellPhoneDB leaves `gene_a` and `gene_b` empty for complexes, so these interactions used to end up with blank ligand or receptor names and were removed from the cross-tool steps.
 - CellChat complex names (for example `TGFbR1_R2`) are no longer split into gene names that do not exist (`TGFbR1` and `R2`) during expression checks.
+- CellPhoneDB now runs on macOS. The Python code used to be piped into Python, which fails on macOS because CellPhoneDB's worker processes need to re-read the script from a file. It now lives in `cellphonedb/run_cellphonedb.py`.
 - Removed thesis-specific cell group names (`Normal_NK_fixed`, `Normal_`, `Malignant_`) that were hard-coded in the plotting and expression scripts.
 
 ## New features
@@ -11,6 +12,7 @@
 - Interactions are now matched across tools on ligand and receptor keys built from their genes (`dona_lr_key()`), so the same complex is recognised whatever name each tool gives it. Complex maps are read from the CellPhoneDB database (`dona_complex_map_cellphonedb()`) and the CellChat database (`dona_complex_map_cellchat()`).
 - The core steps are now tested package functions: `dona_rank_interactions()`, `dona_find_overlaps()`, `dona_classify_changes()`, `dona_keep_pairs()` and `dona_clean_labels()`.
 - New `dona_check_dependencies()` lists the pipeline packages that are missing and how to install them, including `sparseMatrixStats` and `DelayedMatrixStats`, which LIANA needs but does not install itself.
+- `dona_run_cellphonedb()` now reads the results folder, database and seed from `config.R`, and takes the Python environment as `venv`, so a typical call is `dona_run_cellphonedb("my_analysis", venv = "path/to/venv")`. CellPhoneDB uses 4 threads by default instead of 32.
 - Thresholds that were fixed in the scripts are now settings in `config.R`: `pvalue_cutoff`, `top_n_selected`, `top_per_method`, `min_tools`, `min_standalone_tools`, `top_n_overlaps` and `top_n_plot`.
 
 ## Breaking changes

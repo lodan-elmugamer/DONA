@@ -53,10 +53,7 @@ Then run the three stages:
 dona_run("my_DONA_analysis")
 
 # CellPhoneDB (needs Bash and a Python environment)
-dona_run_cellphonedb("my_DONA_analysis", env = c(
-  VENV_ACTIVATE = "/path/to/venv/bin/activate",
-  CPDB_ZIP = "/path/to/cellphonedb.zip"
-))
+dona_run_cellphonedb("my_DONA_analysis", venv = "/path/to/cellphonedb-venv")
 
 # ranking, plots, cross-tool overlaps and expression checks
 dona_run_downstream("my_DONA_analysis")

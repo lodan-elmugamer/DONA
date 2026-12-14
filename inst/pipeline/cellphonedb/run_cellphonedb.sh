@@ -6,13 +6,29 @@
 # Purpose:
 # Runs CellPhoneDB for every condition folder exported by
 # export_cellphonedb_inputs.R.
+#
+# dona_run_cellphonedb() fills in these settings from config.R.
+# They can also be set by hand before running this script.
 # ============================================================
+
+set -e
 
 PROJECT_FOLDER="${PROJECT_FOLDER:-$PWD}"
 RESULTS_FOLDER="${RESULTS_FOLDER:-$PROJECT_FOLDER/results/cellphonedb}"
 CPDB_ZIP="${CPDB_ZIP:-$PROJECT_FOLDER/resources/cellphonedb.zip}"
 VENV_ACTIVATE="${VENV_ACTIVATE:-$PROJECT_FOLDER/cellphonedb/venv/bin/activate}"
-THREADS="${THREADS:-32}"
+THREADS="${THREADS:-4}"
+SEED="${SEED:-123}"
+PYTHON_SCRIPT="$PROJECT_FOLDER/cellphonedb/run_cellphonedb.py"
+
+if [ ! -f "$VENV_ACTIVATE" ]; then
+  echo "Python environment not found: $VENV_ACTIVATE"
+  exit 1
+fi
+if [ ! -f "$CPDB_ZIP" ]; then
+  echo "CellPhoneDB database not found: $CPDB_ZIP"
+  exit 1
+fi
 
 cd "$PROJECT_FOLDER"
 source "$VENV_ACTIVATE"
@@ -25,20 +41,7 @@ for INPUT_FOLDER in "$RESULTS_FOLDER"/*/input; do
   OUTPUT_FOLDER="$RESULTS_FOLDER/$CONDITION_FOLDER/output"
   mkdir -p "$OUTPUT_FOLDER"
   echo "Running CellPhoneDB for: $CONDITION_FOLDER"
-
-  python - <<PY
-from cellphonedb.src.core.methods import cpdb_statistical_analysis_method
-
-cpdb_statistical_analysis_method.call(
-    cpdb_file_path="$CPDB_ZIP",
-    meta_file_path="$INPUT_FOLDER/metadata.txt",
-    counts_file_path="$INPUT_FOLDER",
-    counts_data="hgnc_symbol",
-    output_path="$OUTPUT_FOLDER",
-    threads=int("$THREADS"),
-    debug_seed=123
-)
-PY
+  python "$PYTHON_SCRIPT" "$CPDB_ZIP" "$INPUT_FOLDER" "$OUTPUT_FOLDER" "$THREADS" "$SEED"
 done
 
 if [ "$found_input" = false ]; then

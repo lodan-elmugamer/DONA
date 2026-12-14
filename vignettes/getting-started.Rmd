@@ -36,10 +36,7 @@ dona_run("my_DONA_analysis")
 CellPhoneDB uses Python, so its virtual environment and database file must be configured first.
 
 ```{r, eval=FALSE}
-dona_run_cellphonedb("my_DONA_analysis", env = c(
-  VENV_ACTIVATE = "/path/to/venv/bin/activate",
-  CPDB_ZIP = "/path/to/cellphonedb.zip"
-))
+dona_run_cellphonedb("my_DONA_analysis", venv = "/path/to/cellphonedb-venv")
 ```
 
 ## 4. Run downstream results
