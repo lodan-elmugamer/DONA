@@ -5,7 +5,7 @@ part of the R package.
 
 1. Run DONA on each dataset (see the main README), for example PBMC3K and the
    IFN-beta stimulated PBMCs (`SeuratData::InstallData("ifnb")`).
-2. Edit the paths in `00_settings.R`.
+2. Edit the paths in `paper_config.R`.
 3. In R, set this folder as the working directory and run the scripts in order:
 
 ```r
@@ -16,4 +16,4 @@ source("03_stability.R")          # subsampling stability (reruns DONA, slow)
 ```
 
 Outputs (CSV tables, PNG and PDF figures) are written to the `paper_output`
-folder set in `00_settings.R`.
+folder set in `paper_config.R`.

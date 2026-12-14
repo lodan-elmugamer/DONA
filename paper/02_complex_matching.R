@@ -1,54 +1,46 @@
 # ============================================================
-# Figure: overlaps found by matching on names vs on genes
+# Script: 02_complex_matching.R
 #
-# For each dataset, compares how many cross-tool overlaps are
-# found when interactions are matched on each tool's own names,
-# and how many interactions involving protein complexes are
-# missed that way.
+# Purpose:
+# This script compares cross-tool overlaps found by matching
+# interactions on each tool's own names with overlaps found by
+# matching on genes (DONA keys), for every dataset. It shows how
+# many interactions involving protein complexes are missed when
+# tools are matched on names.
+#
+# Output:
+# Tables and figure saved to:
+# the folder set in paper_config.R
 # ============================================================
 
-source("00_settings.R")
+# load paper settings
+source("paper_config.R")
 
+# run the matching report for each dataset
 reports <- lapply(names(results_folders), function(dataset) {
-  long <- read_comparison(results_folders[[dataset]], "all_tools_ranked_interactions_long.csv")
-  rep <- dona_matching_report(long, min_tools = 2)
-  rep$summary$dataset <- dataset
-  if (nrow(rep$gained) > 0) rep$gained$dataset <- dataset
-  rep
+  ranked <- read_comparison(results_folders[[dataset]], "all_tools_ranked_interactions_long.csv")
+  report <- dona_matching_report(ranked, min_tools = 2)
+  report$summary$dataset <- dataset
+  report$gained$dataset <- rep(dataset, nrow(report$gained))
+  report
 })
-summary <- do.call(rbind, lapply(reports, `[[`, "summary"))
-summary$complex_miss_rate <- summary$complex_overlaps_missed_by_names / summary$overlaps_with_complexes
-summary$overall_gain <- summary$new_overlaps / summary$overlaps_by_name
-summary <- summary[, c("dataset", setdiff(colnames(summary), "dataset"))]
-save_table(summary, "02_matching_summary")
-print(summary, row.names = FALSE)
 
-gained <- do.call(rbind, lapply(reports, `[[`, "gained"))
+# summary table: one row per dataset and condition
+matching_summary <- bind_rows(lapply(reports, function(x) x$summary)) %>% mutate(complex_miss_rate = complex_overlaps_missed_by_names / overlaps_with_complexes, overall_gain = new_overlaps / overlaps_by_name) %>% relocate(dataset)
+save_table(matching_summary, "02_matching_summary")
+print(matching_summary, row.names = FALSE)
+
+# overlaps that are only found (or better supported) when matching on genes
+gained <- bind_rows(lapply(reports, function(x) x$gained))
 save_table(gained, "02_overlaps_gained_by_gene_matching")
 
-# which ligand-receptor pairs are most often missed by name matching
-if (nrow(gained) > 0) {
-  pairs <- aggregate(interaction_id ~ ligand_key + receptor_key, gained, length)
-  names(pairs)[3] <- "times_missed"
-  pairs <- pairs[order(-pairs$times_missed), ]
-  save_table(pairs, "02_pairs_missed_by_name_matching")
-}
+# ligand-receptor pairs most often missed by name matching
+missed_pairs <- gained %>% count(ligand_key, receptor_key, name = "times_missed") %>% arrange(desc(times_missed))
+save_table(missed_pairs, "02_pairs_missed_by_name_matching")
 
-summary$label <- factor(paste(summary$dataset, summary$condition, sep = "\n"),
-                        levels = unique(paste(summary$dataset, summary$condition, sep = "\n")))
-plot_data <- rbind(
-  data.frame(label = summary$label, matching = "Found by name matching",
-             n = summary$overlaps_with_complexes - summary$complex_overlaps_missed_by_names),
-  data.frame(label = summary$label, matching = "Only found by gene matching",
-             n = summary$complex_overlaps_missed_by_names)
-)
-p <- ggplot(plot_data, aes(label, n, fill = matching)) +
-  geom_col(width = 0.7) +
-  geom_text(data = summary, aes(label, overlaps_with_complexes, label = sprintf("%.0f%% missed", 100 * complex_miss_rate)),
-            inherit.aes = FALSE, vjust = -0.4, size = 3.2) +
-  scale_fill_manual(values = c("Found by name matching" = "grey70", "Only found by gene matching" = "#C44E52")) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.12))) +
-  labs(x = NULL, y = "Cross-tool overlaps involving complexes", fill = NULL,
-       title = "Complex interactions missed when tools are matched on names") +
-  theme_classic() + theme(legend.position = "bottom")
-save_plot(p, "02_complex_matching", width = 7, height = 4.5)
+# plot overlaps involving complexes, split by how they were found
+plot_data <- matching_summary %>% mutate(label = factor(paste(dataset, condition, sep = "\n"), levels = unique(paste(dataset, condition, sep = "\n"))))
+bar_data <- bind_rows(plot_data %>% transmute(label, matching = "Found by name matching", n = overlaps_with_complexes - complex_overlaps_missed_by_names), plot_data %>% transmute(label, matching = "Only found by gene matching", n = complex_overlaps_missed_by_names))
+
+matching_plot <- ggplot(bar_data, aes(x = label, y = n, fill = matching)) + geom_col(width = 0.7) + geom_text(data = plot_data, aes(x = label, y = overlaps_with_complexes, label = sprintf("%.0f%% missed", 100 * complex_miss_rate)), inherit.aes = FALSE, vjust = -0.4, size = 3.2) + scale_fill_manual(values = c("Found by name matching" = "grey70", "Only found by gene matching" = "#C44E52")) + scale_y_continuous(expand = expansion(mult = c(0, 0.12))) + theme_classic() + theme(legend.position = "bottom") + labs(title = "Complex interactions missed when tools are matched on names", x = NULL, y = "Cross-tool overlaps involving complexes", fill = NULL)
+save_plot(matching_plot, "02_complex_matching", width = 7, height = 4.5)
