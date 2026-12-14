@@ -1,50 +1,82 @@
-# DONA - Decoding Overlapping Networks for Ligand–Receptor Analysis
+# DONA: Decoding Overlapping Networks for Ligand-Receptor Analysis
 
-**DONA** is a ligand-receptor interaction pipeline for annotated single-cell RNA-seq Seurat objects. It uses CellChat, CellPhoneDB, LIANA and SingleCellSignalR, then produces tool-specific rankings, plots, expression checks and cross-tool consensus results.
+<!-- badges: start -->
+[![R-CMD-check](https://github.com/lodan-elmugamer/DONA/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/lodan-elmugamer/DONA/actions/workflows/R-CMD-check.yaml)
+<!-- badges: end -->
 
-## What it does
+Different cell-cell communication tools often disagree. DONA runs four of them on the same annotated Seurat object, puts their results on a common scale and tells you which interactions they agree on and which are actually expressed by the cells involved.
 
-- Accepts one or more biological conditions.
-- Runs each interaction method separately.
-- Ranks and plots interactions within each condition.
-- Finds interactions supported by multiple tools.
-- Performs condition-change analysis when exactly two conditions are present.
+DONA runs **CellChat**, **CellPhoneDB**, **LIANA** and **SingleCellSignalR**, then:
 
-## Installation from GitHub
+1. ranks each tool's interactions within each condition and converts scores to percentiles,
+2. translates every ligand and receptor into its genes, so a complex is matched across tools even when each tool names it differently (for example CellChat's `TGFbR1_R2`, CellPhoneDB's `TGFbeta_receptor1` and LIANA's `TGFBR1_TGFBR2`),
+3. finds interactions supported by several tools,
+4. checks that the ligand genes are expressed in the sending cells and the receptor genes in the receiving cells,
+5. compares two conditions (for example before and after treatment) and labels interactions as appearing, disappearing or present in both.
+
+DONA was developed for an MSc thesis at the University of Edinburgh on therapy-associated changes in cell-cell communication in paediatric acute myeloid leukaemia.
+
+## Installation
 
 ```r
 install.packages("remotes")
 remotes::install_github("lodan-elmugamer/DONA")
 library(DONA)
+
+# see which pipeline packages still need installing
+dona_check_dependencies()
 ```
 
-## Start a new analysis
+CellPhoneDB runs in Python. Install it in a virtual environment with `pip install cellphonedb`.
+
+## Running an analysis
+
+Copy the pipeline into a new folder:
 
 ```r
-library(DONA)
 dona_copy_pipeline("my_DONA_analysis")
 ```
 
-Open `my_DONA_analysis/config.R` and change the file paths and metadata column names.
+Open `my_DONA_analysis/config.R` and set at least:
 
-Then run:
+- `seurat_file`: path to your Seurat object (`.rds`)
+- `results_folder`: where results are written
+- `celltype_column`: the metadata column with cell groups
+- `condition_column` and `condition_names`: optional, for comparing conditions
+
+The same file holds the thresholds (`pvalue_cutoff`, `min_tools` and others) and optional sender and receiver groups to focus on.
+
+Then run the three stages:
 
 ```r
+# CellChat, LIANA and SingleCellSignalR, and the CellPhoneDB input files
 dona_run("my_DONA_analysis")
-```
 
-Run CellPhoneDB separately after configuring its Python environment:
+# CellPhoneDB (needs Bash and a Python environment)
+dona_run_cellphonedb("my_DONA_analysis", venv = "/path/to/cellphonedb-venv")
 
-```r
-dona_run_cellphonedb("my_DONA_analysis", env = c(
-  VENV_ACTIVATE = "/path/to/venv/bin/activate",
-  CPDB_ZIP = "/path/to/cellphonedb.zip"
-))
-```
-
-Finally run ranking, plotting and consensus analysis:
-
-```r
+# ranking, plots, cross-tool overlaps and expression checks
 dona_run_downstream("my_DONA_analysis")
 ```
 
+## Using the consensus functions directly
+
+The matching and ranking steps are package functions, so you can use them on results from your own runs:
+
+```r
+cpdb_map <- dona_complex_map_cellphonedb("cellphonedb.zip")
+dona_lr_key(c("TGFbeta_receptor1", "TGFBR2_TGFBR1"), cpdb_map)
+#> "TGFBR1_TGFBR2" "TGFBR1_TGFBR2"
+
+ranked <- dona_rank_interactions(my_tool_results, higher_is_better = TRUE)
+overlaps <- dona_find_overlaps(all_tools_long, min_tools = 2)
+changes <- dona_classify_changes(all_tools_long, c("diagnosis", "relapse"))
+```
+
+## Citation
+
+If you use DONA, please cite it as described in [`CITATION.cff`](CITATION.cff).
+
+## Author
+
+Lodan Elmugamer

@@ -33,10 +33,7 @@ pathway_summaries <- lapply(seq_len(nrow(condition_info)), function(i) read.csv(
 pathways_to_plot <- unique(unlist(lapply(pathway_summaries, function(x) x$pathway_name)))
 
 clean_label <- function(x) {
-  x <- gsub("Normal_NK_fixed", "Normal_NK", x)
-  x <- gsub("Normal_", "", x)
-  x <- gsub("Malignant_", "", x)
-  x <- gsub("_", " ", x)
+  x <- clean_group_label(x)
   return(x)
 }
 

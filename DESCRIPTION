@@ -1,24 +1,48 @@
 Package: DONA
 Type: Package
-Title: Ligand-Receptor Interaction Pipeline
-Version: 0.1.0
-Authors@R: person("LodanElmugamer", role = c("aut", "cre"), email = "lodanelmugamer@gmail.com")
-Description: Provides a reusable workflow for running and comparing ligand-receptor
-    interaction analyses from annotated Seurat objects. The included pipeline supports
-    CellChat, CellPhoneDB, LIANA and SingleCellSignalR, per-condition ranking,
-    plotting, expression checks and cross-tool consensus analysis.
+Title: Consensus Ligand-Receptor Analysis Across Cell-Cell Communication Tools
+Version: 0.1.0.9000
+Authors@R:
+    person("Lodan", "Elmugamer", email = "lodanelmugamer@gmail.com",
+           role = c("aut", "cre"))
+Description: Runs CellChat, CellPhoneDB, LIANA and SingleCellSignalR on an
+    annotated Seurat object, ranks the interactions found by each tool within
+    each condition, matches interactions across tools after translating
+    protein complexes into their subunit genes, checks ligand and receptor
+    expression in the sending and receiving cell groups, and compares two
+    conditions when they are present.
 License: MIT + file LICENSE
+URL: https://github.com/lodan-elmugamer/DONA
+BugReports: https://github.com/lodan-elmugamer/DONA/issues
 Encoding: UTF-8
-LazyData: true
-Roxygen: list(markdown = TRUE)
 Depends: R (>= 4.2.0)
+Imports:
+    stats,
+    utils
 Suggests:
+    dplyr,
+    tidyr,
+    ggplot2,
+    viridis,
+    patchwork,
+    Matrix,
+    Seurat,
+    SeuratObject,
+    SingleCellExperiment,
+    SingleCellSignalR,
+    BulkSignalR,
+    sparseMatrixStats,
+    DelayedMatrixStats,
+    CellChat,
+    liana,
     testthat (>= 3.0.0),
     knitr,
-    rmarkdown,
-    pkgdown,
-    devtools,
-    remotes
+    rmarkdown
+Remotes:
+    jinworks/CellChat,
+    saezlab/liana
+biocViews: SingleCell, Software
 VignetteBuilder: knitr
 Config/testthat/edition: 3
-Config/roxygen2/version: 8.0.0
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1

@@ -45,17 +45,11 @@ all_tools_long <- bind_rows(lapply(names(ranked_files), function(method_name) {
   x
 }))
 
-all_tools_long <- all_tools_long %>% group_by(method, condition) %>% arrange(rank, .by_group = TRUE) %>% mutate(category_rank = row_number(), selected_top_two = category_rank <= 2, change_category = "Top", ranking_value = percentile) %>% ungroup()
+all_tools_long <- all_tools_long %>% group_by(method, condition) %>% arrange(rank, .by_group = TRUE) %>% mutate(category_rank = row_number(), selected = category_rank <= top_n_selected, change_category = "Top", ranking_value = percentile) %>% ungroup()
 
+# with two conditions, classify each interaction as appearing, disappearing or present in both
 if (n_conditions == 2) {
-  condition_1 <- conditions[1]
-  condition_2 <- conditions[2]
-  all_tools_classified <- all_tools_long %>% select(method, interaction_id, source, target, ligand, receptor, condition, score, rank, percentile) %>% pivot_wider(names_from = condition, values_from = c(score, rank, percentile))
-  score_1 <- paste0("score_", condition_1)
-  score_2 <- paste0("score_", condition_2)
-  percentile_1 <- paste0("percentile_", condition_1)
-  percentile_2 <- paste0("percentile_", condition_2)
-  all_tools_classified <- all_tools_classified %>% mutate(change_category = case_when(!is.na(.data[[score_1]]) & is.na(.data[[score_2]]) ~ "Disappears", is.na(.data[[score_1]]) & !is.na(.data[[score_2]]) ~ "Appears", TRUE ~ "Present_in_both"), score_change = .data[[score_2]] - .data[[score_1]], relative_change = score_change / pmax(abs(.data[[score_1]]), .Machine$double.eps), ranking_value = pmax(.data[[percentile_1]], .data[[percentile_2]], na.rm = TRUE)) %>% group_by(method, change_category) %>% arrange(desc(ranking_value), .by_group = TRUE) %>% mutate(category_rank = row_number(), selected_top_two = category_rank <= 2) %>% ungroup()
+  all_tools_classified <- dona_classify_changes(all_tools_long, conditions, top_n = top_n_selected)
 } else {
   all_tools_classified <- all_tools_long
 }

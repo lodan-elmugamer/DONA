@@ -26,13 +26,14 @@ cross_tool_folder <- file.path(results_folder, "cross_tool_analysis")
 dir.create(cross_tool_folder, recursive = TRUE, showWarnings = FALSE)
 
 # load each tool's ranked interaction results
-read_ranked <- function(file, tool) read.csv(file, stringsAsFactors = FALSE, check.names = FALSE) %>% select(condition, source, target, ligand, receptor, percentile) %>% mutate(tool = tool)
+read_ranked <- function(file, tool) read.csv(file, stringsAsFactors = FALSE, check.names = FALSE) %>% filter(!is.na(ligand_key), !is.na(receptor_key)) %>% mutate(ligand = ligand_key, receptor = receptor_key) %>% select(condition, source, target, ligand, receptor, percentile) %>% mutate(tool = tool)
 cellchat_pairs <- read_ranked(file.path(results_folder, "comparison/cellchat/cellchat_ranked_interactions.csv"), "CellChat")
 cpdb_pairs <- read_ranked(file.path(results_folder, "comparison/cellphonedb/cellphonedb_ranked_interactions.csv"), "CellPhoneDB")
 liana_pairs <- read_ranked(file.path(results_folder, "comparison/liana/liana_ranked_interactions.csv"), "LIANA")
 scsr_pairs <- read_ranked(file.path(results_folder, "comparison/singlecellsignalr/singlecellsignalr_ranked_interactions.csv"), "SingleCellSignalR")
 
-# combine all interactions and count how many tools detected each exact interaction
+# combine all interactions and count how many tools detected each interaction
+# ligand and receptor here are DONA keys, so complexes match across tools
 all_pairs <- bind_rows(cellchat_pairs, cpdb_pairs, liana_pairs, scsr_pairs) %>% mutate(ligand = trimws(toupper(ligand)), receptor = trimws(toupper(receptor)))
 interaction_tool_counts <- all_pairs %>% distinct(condition, source, target, ligand, receptor, tool, .keep_all = TRUE) %>% group_by(condition, source, target, ligand, receptor) %>% summarise(n_tools = n_distinct(tool), tools = paste(sort(unique(tool)), collapse = ", "), mean_percentile = mean(percentile, na.rm = TRUE), maximum_percentile = max(percentile, na.rm = TRUE), .groups = "drop") %>% arrange(condition, desc(n_tools), desc(mean_percentile))
 write.csv(interaction_tool_counts, file.path(cross_tool_folder, "exact_interaction_tool_counts.csv"), row.names = FALSE)
@@ -42,7 +43,7 @@ pair_tool_counts <- all_pairs %>% distinct(condition, ligand, receptor, tool) %>
 write.csv(pair_tool_counts, file.path(cross_tool_folder, "ligand_receptor_pair_tool_counts.csv"), row.names = FALSE)
 
 consensus_pairs <- pair_tool_counts %>% filter(n_tools >= 2)
-top_consensus_pairs <- consensus_pairs %>% group_by(condition) %>% slice_head(n = 20) %>% ungroup()
+top_consensus_pairs <- consensus_pairs %>% group_by(condition) %>% slice_head(n = top_n_plot) %>% ungroup()
 write.csv(top_consensus_pairs, file.path(cross_tool_folder, "top_consensus_ligand_receptor_pairs.csv"), row.names = FALSE)
 
 if (nrow(top_consensus_pairs) == 0) {

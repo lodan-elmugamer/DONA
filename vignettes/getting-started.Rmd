@@ -11,13 +11,19 @@ vignette: >
 library(DONA)
 ```
 
+## 0. Check the pipeline packages
+
+```{r, eval=FALSE}
+dona_check_dependencies()
+```
+
 ## 1. Copy the pipeline
 
 ```{r, eval=FALSE}
 dona_copy_pipeline("my_DONA_analysis")
 ```
 
-This creates an editable analysis folder. Open `config.R` and enter the Seurat file, cell-type column, condition column and output folder.
+This creates an editable analysis folder. Open `config.R` and enter the Seurat file, cell-type column, condition column and output folder. The same file holds the thresholds (`pvalue_cutoff`, `min_tools`, `min_standalone_tools` and others) and the optional `focus_senders` and `focus_receivers` groups.
 
 ## 2. Run the R inference methods
 
@@ -30,10 +36,7 @@ dona_run("my_DONA_analysis")
 CellPhoneDB uses Python, so its virtual environment and database file must be configured first.
 
 ```{r, eval=FALSE}
-dona_run_cellphonedb("my_DONA_analysis", env = c(
-  VENV_ACTIVATE = "/path/to/venv/bin/activate",
-  CPDB_ZIP = "/path/to/cellphonedb.zip"
-))
+dona_run_cellphonedb("my_DONA_analysis", venv = "/path/to/cellphonedb-venv")
 ```
 
 ## 4. Run downstream results

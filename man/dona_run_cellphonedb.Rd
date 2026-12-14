@@ -4,18 +4,31 @@
 \alias{dona_run_cellphonedb}
 \title{Run CellPhoneDB from DONA}
 \usage{
-dona_run_cellphonedb(project_folder = ".", env = character())
+dona_run_cellphonedb(
+  project_folder = ".",
+  venv = NULL,
+  threads = 4,
+  env = character()
+)
 }
 \arguments{
 \item{project_folder}{Folder created by \code{\link[=dona_copy_pipeline]{dona_copy_pipeline()}}.}
 
-\item{env}{Optional named character vector of environment variables, such as
-RESULTS_FOLDER, VENV_ACTIVATE and CPDB_ZIP.}
+\item{venv}{Path to the Python virtual environment folder that has
+CellPhoneDB installed (the folder containing \code{bin/activate}).}
+
+\item{threads}{Number of CPU threads CellPhoneDB may use.}
+
+\item{env}{Optional named character vector of extra settings for the
+script, such as \code{RESULTS_FOLDER}, \code{CPDB_ZIP}, \code{VENV_ACTIVATE} or \code{SEED}.
+Values given here take priority over \code{config.R}.}
 }
 \value{
 The shell command exit status, invisibly.
 }
 \description{
-Starts the included CellPhoneDB shell script. This requires Bash, Python,
-a CellPhoneDB environment and database paths configured for the user's machine.
+Runs the included CellPhoneDB script for every condition exported by
+\code{\link[=dona_run]{dona_run()}}. This needs Bash and a Python environment with CellPhoneDB
+installed (\verb{pip install cellphonedb}). The results folder and database are
+read from \code{config.R}, so usually only \code{venv} needs to be given.
 }

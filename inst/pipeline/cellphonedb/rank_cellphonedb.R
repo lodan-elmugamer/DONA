@@ -31,9 +31,12 @@ dir.create(comparison_folder, recursive = TRUE, showWarnings = FALSE)
 
 input_data <- read.csv(cellphonedb_file, stringsAsFactors = FALSE, check.names = FALSE)
 
+# translate CellPhoneDB complex names into genes
+cpdb_complex_map <- dona_complex_map_cellphonedb(cellphonedb_database)
+
 # extract and rank one condition
 prepare_data <- function(input_table, condition_name) {
-  input_table %>% filter(condition == condition_name, pvalue < 0.05) %>% separate(cell_pair_raw, into = c("source", "target"), sep = "\\|", remove = FALSE) %>% mutate(source = trimws(source), target = trimws(target), ligand = trimws(ligand), receptor = trimws(receptor), score = as.numeric(score), pvalue = as.numeric(pvalue)) %>% filter(keep_focused_pairs(source, target)) %>% group_by(source, target, ligand, receptor) %>% summarise(score = max(score, na.rm = TRUE), pvalue = min(pvalue, na.rm = TRUE), .groups = "drop") %>% mutate(condition = condition_name, interaction_id = paste(source, target, ligand, receptor, sep = " | "), cell_pair = paste(source, target, sep = " -> "), ligand_receptor = paste(ligand, receptor, sep = " -> ")) %>% arrange(desc(score)) %>% mutate(rank = row_number(), percentile = percent_rank(score))
+  input_table %>% filter(condition == condition_name, pvalue < pvalue_cutoff) %>% separate(cell_pair_raw, into = c("source", "target"), sep = "\\|", remove = FALSE) %>% mutate(source = trimws(source), target = trimws(target), ligand = trimws(ifelse(is.na(ligand) | trimws(ligand) == "", sub("^(simple|complex):", "", partner_a), ligand)), receptor = trimws(ifelse(is.na(receptor) | trimws(receptor) == "", sub("^(simple|complex):", "", partner_b), receptor)), score = as.numeric(score), pvalue = as.numeric(pvalue)) %>% filter(keep_focused_pairs(source, target)) %>% group_by(source, target, ligand, receptor) %>% summarise(score = max(score, na.rm = TRUE), pvalue = min(pvalue, na.rm = TRUE), .groups = "drop") %>% mutate(condition = condition_name, interaction_id = paste(source, target, ligand, receptor, sep = " | "), cell_pair = paste(source, target, sep = " -> "), ligand_receptor = paste(ligand, receptor, sep = " -> ")) %>% add_lr_keys(complex_map = cpdb_complex_map) %>% dona_rank_interactions(higher_is_better = TRUE)
 }
 
 # prepare every condition
@@ -51,7 +54,7 @@ if (n_conditions == 2) {
 }
 
 # select top 20 interactions per condition
-top_interactions <- ranked_results %>% group_by(condition) %>% slice_max(score, n = 20, with_ties = FALSE) %>% ungroup() %>% mutate(cell_pair_plot = gsub("Normal_NK_fixed", "Normal_NK", cell_pair), plot_label = paste(ligand_receptor, cell_pair_plot, sep = " | "))
+top_interactions <- ranked_results %>% group_by(condition) %>% slice_max(score, n = top_n_plot, with_ties = FALSE) %>% ungroup() %>% mutate(cell_pair_plot = paste(clean_group_label(source), clean_group_label(target), sep = " -> "), plot_label = paste(ligand_receptor, cell_pair_plot, sep = " | "))
 
 # plot top interactions
 interaction_plot <- ggplot(top_interactions, aes(x = reorder(plot_label, score), y = score)) + geom_col() + coord_flip() + facet_wrap(~condition, scales = "free_y") + theme_classic() + theme(axis.text.y = element_text(size = 7), plot.title = element_text(hjust = 0.5)) + labs(title = "Top CellPhoneDB interactions within each condition", x = "Ligand receptor pair | Sender receiver pair", y = "CellPhoneDB interaction score")

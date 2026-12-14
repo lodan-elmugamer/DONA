@@ -78,26 +78,104 @@ dona_run_downstream <- function(project_folder = ".") {
 
 #' Run CellPhoneDB from DONA
 #'
-#' Starts the included CellPhoneDB shell script. This requires Bash, Python,
-#' a CellPhoneDB environment and database paths configured for the user's machine.
+#' Runs the included CellPhoneDB script for every condition exported by
+#' [dona_run()]. This needs Bash and a Python environment with CellPhoneDB
+#' installed (`pip install cellphonedb`). The results folder and database are
+#' read from `config.R`, so usually only `venv` needs to be given.
 #'
 #' @param project_folder Folder created by [dona_copy_pipeline()].
-#' @param env Optional named character vector of environment variables, such as
-#'   RESULTS_FOLDER, VENV_ACTIVATE and CPDB_ZIP.
+#' @param venv Path to the Python virtual environment folder that has
+#'   CellPhoneDB installed (the folder containing `bin/activate`).
+#' @param threads Number of CPU threads CellPhoneDB may use.
+#' @param env Optional named character vector of extra settings for the
+#'   script, such as `RESULTS_FOLDER`, `CPDB_ZIP`, `VENV_ACTIVATE` or `SEED`.
+#'   Values given here take priority over `config.R`.
 #'
 #' @return The shell command exit status, invisibly.
 #' @export
-dona_run_cellphonedb <- function(project_folder = ".", env = character()) {
+dona_run_cellphonedb <- function(project_folder = ".", venv = NULL, threads = 4, env = character()) {
   project_folder <- normalizePath(project_folder, mustWork = TRUE)
   script <- file.path(project_folder, "cellphonedb", "run_cellphonedb.sh")
   if (!file.exists(script)) stop("Could not find: ", script)
   if (.Platform$OS.type == "windows") stop("CellPhoneDB must be run through Bash, WSL or a Linux system.")
+
+  settings <- .read_dona_config(project_folder)
+  defaults <- c(PROJECT_FOLDER = project_folder, THREADS = as.character(threads))
+  if (!is.null(settings$results_folder)) defaults["RESULTS_FOLDER"] <- file.path(settings$results_folder, "cellphonedb")
+  if (!is.null(settings$cellphonedb_database)) {
+    database <- settings$cellphonedb_database
+    if (!grepl("^(/|~)", database)) database <- file.path(project_folder, database)
+    defaults["CPDB_ZIP"] <- path.expand(database)
+  }
+  if (!is.null(settings$pipeline_seed)) defaults["SEED"] <- as.character(settings$pipeline_seed)
+  if (!is.null(venv)) defaults["VENV_ACTIVATE"] <- file.path(path.expand(venv), "bin", "activate")
+  env <- c(env, defaults[setdiff(names(defaults), names(env))])
+
   old <- Sys.getenv(names(env), unset = NA_character_)
   on.exit({
-  for (name in names(env)) if (is.na(old[[name]])) Sys.unsetenv(name) else do.call(Sys.setenv, stats::setNames(list(old[[name]]), name))
+    for (name in names(env)) if (is.na(old[[name]])) Sys.unsetenv(name) else do.call(Sys.setenv, stats::setNames(list(old[[name]]), name))
   }, add = TRUE)
-  if (length(env)) for (name in names(env)) do.call(Sys.setenv, stats::setNames(list(env[[name]]), name))
-  status <- system2("bash", script, stdout = "", stderr = "")
+  for (name in names(env)) do.call(Sys.setenv, stats::setNames(list(env[[name]]), name))
+  status <- system2("bash", shQuote(script), stdout = "", stderr = "")
   if (!identical(status, 0L)) stop("CellPhoneDB ended with exit status ", status, ".")
   invisible(status)
+}
+
+# read the plain settings from a project's config.R without running the pipeline
+.read_dona_config <- function(project_folder) {
+  config_file <- file.path(project_folder, "config.R")
+  if (!file.exists(config_file)) return(list())
+  settings <- new.env(parent = baseenv())
+  old <- getwd()
+  on.exit(setwd(old), add = TRUE)
+  setwd(project_folder)
+  ok <- tryCatch({
+    exprs <- parse(config_file)
+    for (e in exprs) {
+      if (is.call(e) && identical(e[[1]], as.name("<-")) && is.name(e[[2]]) && !is.call(e[[3]]) ||
+          is.call(e) && identical(e[[1]], as.name("<-")) && is.name(e[[2]]) && is.call(e[[3]]) && as.character(e[[3]][[1]]) %in% c("c", "file.path")) {
+        eval(e, settings)
+      }
+    }
+    TRUE
+  }, error = function(err) FALSE)
+  if (!ok) return(list())
+  as.list(settings)
+}
+
+#' Check which packages the DONA pipeline needs
+#'
+#' The pipeline scripts use several large packages that are not installed with
+#' DONA itself. This function lists which of them are missing and shows how to
+#' install them.
+#'
+#' @param quiet When `FALSE`, prints a short report.
+#'
+#' @return A data frame with one row per package, invisibly.
+#' @export
+dona_check_dependencies <- function(quiet = FALSE) {
+  packages <- data.frame(
+    package = c("dplyr", "tidyr", "ggplot2", "viridis", "patchwork", "Matrix", "Seurat", "SeuratObject",
+                "SingleCellExperiment", "SingleCellSignalR", "BulkSignalR", "sparseMatrixStats", "DelayedMatrixStats",
+                "CellChat", "liana"),
+    source = c(rep("CRAN", 8), rep("Bioconductor", 5), "GitHub: jinworks/CellChat", "GitHub: saezlab/liana"),
+    stringsAsFactors = FALSE
+  )
+  packages$installed <- vapply(packages$package, requireNamespace, logical(1), quietly = TRUE)
+  if (!quiet) {
+    missing <- packages[!packages$installed, , drop = FALSE]
+    if (nrow(missing) == 0) {
+      message("All packages used by the DONA pipeline are installed.")
+    } else {
+      message("Missing packages: ", paste(missing$package, collapse = ", "))
+      cran <- missing$package[missing$source == "CRAN"]
+      bioc <- missing$package[missing$source == "Bioconductor"]
+      github <- sub("^GitHub: ", "", missing$source[grepl("^GitHub", missing$source)])
+      if (length(cran)) message('install.packages(c("', paste(cran, collapse = '", "'), '"))')
+      if (length(bioc)) message('BiocManager::install(c("', paste(bioc, collapse = '", "'), '"))')
+      if (length(github)) message('remotes::install_github(c("', paste(github, collapse = '", "'), '"))')
+      message("CellPhoneDB runs in Python and is installed separately (pip install cellphonedb).")
+    }
+  }
+  invisible(packages)
 }

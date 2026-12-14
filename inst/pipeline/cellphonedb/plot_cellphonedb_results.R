@@ -24,12 +24,8 @@ csv_folder <- file.path(cpdb_folder, "csv")
 dir.create(figures_folder, recursive = TRUE, showWarnings = FALSE)
 dir.create(csv_folder, recursive = TRUE, showWarnings = FALSE)
 
-# SPECIFIC TO MY DATA
 clean_label <- function(x) {
-  x <- gsub("Normal_NK_fixed", "Normal_NK", x)
-  x <- gsub("Normal_", "", x)
-  x <- gsub("Malignant_", "", x)
-  x <- gsub("_", " ", x)
+  x <- clean_group_label(x)
   return(x)
 }
 
@@ -54,7 +50,7 @@ make_cpdb_long <- function(condition, output_folder) {
   missing_cols <- setdiff(required_cols, colnames(means))
   if (length(missing_cols) > 0) stop(paste("Missing required columns:", paste(missing_cols, collapse = ", ")))
   out <- do.call(rbind, lapply(cell_pair_cols, function(cell_pair) data.frame(condition = condition, ligand = means$gene_a, receptor = means$gene_b, partner_a = means$partner_a, partner_b = means$partner_b, interacting_pair = means$interacting_pair, cell_pair_raw = cell_pair, score = means[[cell_pair]], pvalue = pvalues[[cell_pair]], stringsAsFactors = FALSE)))
-  out <- out[!is.na(out$score) & !is.na(out$pvalue) & out$pvalue < 0.05 & out$score > 0, ]
+  out <- out[!is.na(out$score) & !is.na(out$pvalue) & out$pvalue < pvalue_cutoff & out$score > 0, ]
   out$ligand_display <- make_display_name(out$ligand, out$partner_a)
   out$receptor_display <- make_display_name(out$receptor, out$partner_b)
   out
@@ -95,7 +91,7 @@ if (nrow(condition_info) == 2) {
   change_data$difference <- change_data$condition_2_score - change_data$condition_1_score
   change_data$abs_difference <- abs(change_data$difference)
   change_data$interaction_label <- paste(change_data$ligand_receptor, change_data$cell_pair, sep = " | ")
-  top_change <- head(change_data[order(change_data$abs_difference, decreasing = TRUE), ], 20)
+  top_change <- head(change_data[order(change_data$abs_difference, decreasing = TRUE), ], top_n_plot)
   top_change$interaction_label <- factor(top_change$interaction_label, levels = rev(top_change$interaction_label))
   write.csv(top_change, file.path(csv_folder, "cellphonedb_largest_condition_changes.csv"), row.names = FALSE)
   p3 <- ggplot(top_change, aes(x = interaction_label, y = difference)) + geom_col() + coord_flip() + theme_classic() + theme(axis.text.y = element_text(size = 7), plot.title = element_text(hjust = 0.5)) + labs(title = "Largest CellPhoneDB changes between conditions", x = "Ligand receptor pair | Sender receiver pair", y = paste(condition_info$condition[2], "score minus", condition_info$condition[1], "score"))
