@@ -1,3 +1,8 @@
+# DONA (development version)
+
+- New `dona_run_all()` runs the whole pipeline in one call.
+- New `dona_matching_report()` compares matching on tool names with matching on genes. The pipeline saves it as `matching_report_summary.csv` and `matching_report_gained_overlaps.csv` in the overlaps folder.
+
 # DONA 0.2.0
 
 ## Bug fixes

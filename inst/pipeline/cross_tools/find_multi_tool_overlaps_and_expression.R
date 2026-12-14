@@ -36,6 +36,13 @@ all_tools <- read.csv(file.path(comparison_folder, "all_tools_ranked_interaction
 overlaps <- dona_find_overlaps(all_tools, min_tools = min_tools, aggregate_methods = "LIANA", min_standalone = min_standalone_tools)
 write.csv(overlaps, file.path(output_folder, "all_multi_tool_overlaps.csv"), row.names = FALSE)
 
+# how much matching on genes adds compared with matching on each tool's names
+matching <- dona_matching_report(all_tools, min_tools = min_tools, aggregate_methods = "LIANA", min_standalone = min_standalone_tools)
+write.csv(matching$summary, file.path(output_folder, "matching_report_summary.csv"), row.names = FALSE)
+write.csv(matching$gained, file.path(output_folder, "matching_report_gained_overlaps.csv"), row.names = FALSE)
+cat("\nOverlaps found by matching on names vs genes:\n")
+print(matching$summary, row.names = FALSE)
+
 overlap_candidates <- overlaps[overlaps$eligible, , drop = FALSE]
 if (nrow(overlap_candidates) == 0) {
   cat("No eligible multi tool overlaps were found.\n")

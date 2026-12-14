@@ -143,6 +143,26 @@ dona_run_cellphonedb <- function(project_folder = ".", venv = NULL, threads = 4,
   as.list(settings)
 }
 
+#' Run the whole DONA pipeline
+#'
+#' Runs [dona_run()], [dona_run_cellphonedb()] and [dona_run_downstream()] one
+#' after the other.
+#'
+#' @inheritParams dona_run_cellphonedb
+#' @param skip_cellphonedb Set to `TRUE` to reuse CellPhoneDB results that are
+#'   already in the results folder.
+#'
+#' @return TRUE invisibly after completion.
+#' @export
+dona_run_all <- function(project_folder = ".", venv = NULL, threads = 4, skip_cellphonedb = FALSE) {
+  dona_run(project_folder)
+  if (!skip_cellphonedb) {
+    if (is.null(venv)) stop("Give venv, the Python environment with CellPhoneDB, or set skip_cellphonedb = TRUE.")
+    dona_run_cellphonedb(project_folder, venv = venv, threads = threads)
+  }
+  dona_run_downstream(project_folder)
+}
+
 #' Check which packages the DONA pipeline needs
 #'
 #' The pipeline scripts use several large packages that are not installed with

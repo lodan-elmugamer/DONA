@@ -7,6 +7,7 @@ reference:
   - dona_copy_pipeline
   - dona_pipeline_path
   - dona_check_dependencies
+  - dona_run_all
   - dona_run
   - dona_run_cellphonedb
   - dona_run_downstream
@@ -20,6 +21,7 @@ reference:
   contents:
   - dona_rank_interactions
   - dona_find_overlaps
+  - dona_matching_report
   - dona_classify_changes
   - dona_keep_pairs
   - dona_clean_labels

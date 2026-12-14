@@ -74,3 +74,22 @@ test_that("focus pairs and labels behave", {
   expect_true(all(dona_keep_pairs(c("A", "B"), c("B", "A"))))
   expect_equal(dona_clean_labels("Normal_NK_cells", remove = "^Normal_"), "NK cells")
 })
+
+test_that("the matching report counts what gene matching adds", {
+  rep <- dona_matching_report(make_long())
+  expect_equal(rep$summary$overlaps_by_name, 1)   # only CD58-CD2 shares names
+  expect_equal(rep$summary$overlaps_by_gene, 2)   # TGFB1-TGFBR1_TGFBR2 found too
+  expect_equal(rep$summary$new_overlaps, 1)
+  expect_equal(rep$summary$overlaps_with_complexes, 1)
+  expect_equal(rep$gained$ligand_key, "TGFB1")
+  expect_equal(rep$gained$name_support, 1)
+  expect_equal(rep$gained$method_count, 3)
+})
+
+test_that("gene matching can add tools to an overlap names already found", {
+  x <- make_long()
+  x$receptor[2] <- "TGFBR1_TGFBR2"   # CellPhoneDB and LIANA now share a name
+  rep <- dona_matching_report(x)
+  expect_equal(rep$summary$new_overlaps, 0)
+  expect_equal(rep$summary$more_tools_agree, 1)
+})
