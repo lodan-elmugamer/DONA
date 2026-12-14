@@ -18,7 +18,10 @@ results_folders <- c(PBMC3K = "~/Desktop/DONA_test/results",
 seurat_files <- c(PBMC3K = "~/Desktop/DONA_test/pbmc3k.rds",
                   IFNB = "~/Desktop/DONA_ifnb/ifnb.rds")
 
-# Python environment with CellPhoneDB (used by 03_stability.R)
+# paediatric AML object (Lambo et al. 2023), used by 05_paml_patients.R
+paml_file <- "~/Desktop/pAML/pAML.rds"
+
+# Python environment with CellPhoneDB (used by 03_stability.R and 05_paml_patients.R)
 cellphonedb_venv <- "~/Desktop/DONA_test/cpdb-venv"
 
 # main output folder
