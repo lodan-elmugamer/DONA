@@ -120,9 +120,9 @@ run_singlecellsignalr_one_object <- function(state, seurat_object, output_name, 
   paracrines_by_score <- paracrines_df[order(-paracrines_df$LR.score),]
   
   # significant results only, ordered by LRscore
-  autocrines_significant <- autocrines_df[autocrines_df$pval < 0.05,]
+  autocrines_significant <- autocrines_df[autocrines_df$pval < pvalue_cutoff,]
   autocrines_significant <- autocrines_significant[order(-autocrines_significant$LR.score),]
-  paracrines_significant <- paracrines_df[ paracrines_df$pval < 0.05,]
+  paracrines_significant <- paracrines_df[ paracrines_df$pval < pvalue_cutoff,]
   paracrines_significant <- paracrines_significant[order(-paracrines_significant$LR.score),]
   
   write.csv(autocrines_df,  file.path(output_folder, paste0(output_name, "_singlecellsignalr_autocrines.csv")),  row.names = FALSE)

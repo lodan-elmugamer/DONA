@@ -36,13 +36,10 @@ liana <- do.call(rbind, lapply(seq_len(nrow(condition_info)), function(i) {
 
 required_cols <- c("source", "target", "ligand.complex", "receptor.complex", "aggregate_rank")
 if (!all(required_cols %in% colnames(liana))) stop("Column names differ from expected. Run colnames(liana) and update this script to match.")
-if (all(c("sca.LRscore", "cellphonedb.pvalue") %in% colnames(liana))) liana <- liana[!is.na(liana$sca.LRscore) & !is.na(liana$aggregate_rank) & liana$cellphonedb.pvalue < 0.05, ] else liana <- liana[!is.na(liana$aggregate_rank), ]
+if (all(c("sca.LRscore", "cellphonedb.pvalue") %in% colnames(liana))) liana <- liana[!is.na(liana$sca.LRscore) & !is.na(liana$aggregate_rank) & liana$cellphonedb.pvalue < pvalue_cutoff, ] else liana <- liana[!is.na(liana$aggregate_rank), ]
 
 clean_label <- function(x) {
-  x <- gsub("Normal_NK_fixed", "Normal_NK", x)
-  x <- gsub("Normal_", "", x)
-  x <- gsub("Malignant_", "", x)
-  x <- gsub("_", " ", x)
+  x <- clean_group_label(x)
   return(x)
 }
 
@@ -83,7 +80,7 @@ if (nrow(condition_info) == 2) {
   change_data$difference <- change_data$condition_2_rank - change_data$condition_1_rank
   change_data$abs_difference <- abs(change_data$difference)
   change_data$interaction_label <- paste(change_data$ligand_receptor, change_data$cell_pair, sep = " | ")
-  top_change <- head(change_data[order(change_data$abs_difference, decreasing = TRUE), ], 20)
+  top_change <- head(change_data[order(change_data$abs_difference, decreasing = TRUE), ], top_n_plot)
   top_change$interaction_label <- factor(top_change$interaction_label, levels = rev(top_change$interaction_label))
   write.csv(top_change, file.path(liana_csv_folder, "liana_largest_condition_differences.csv"), row.names = FALSE)
   p4 <- ggplot(top_change, aes(x = interaction_label, y = difference)) + geom_col() + coord_flip() + theme_classic() + theme(axis.text.y = element_text(size = 7), plot.title = element_text(hjust = 0.5)) + labs(title = "Largest LIANA rank changes between conditions", x = "Ligand receptor pair | Sender receiver pair", y = paste(condition_info$condition[2], "rank minus", condition_info$condition[1], "rank"))

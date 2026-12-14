@@ -31,28 +31,27 @@ dir.create(output_folder, recursive = TRUE, showWarnings = FALSE)
 
 # load selected candidates
 candidates <- read.csv(candidates_file, stringsAsFactors = FALSE, check.names = FALSE)
-candidates <- candidates[candidates$selected_top_two %in% c(TRUE, "TRUE"), ]
-candidate_columns <- intersect(c("method", "condition", "change_category", "category_rank", "source", "target", "ligand", "receptor"), colnames(candidates))
+candidates <- candidates[candidates$selected %in% c(TRUE, "TRUE"), ]
+candidate_columns <- intersect(c("method", "condition", "change_category", "category_rank", "source", "target", "ligand", "receptor", "ligand_key", "receptor_key"), colnames(candidates))
 candidates <- candidates[, candidate_columns]
 if (!"condition" %in% colnames(candidates)) candidates$condition <- NA_character_
-candidates <- candidates %>% filter(!is.na(ligand), !is.na(receptor), trimws(ligand) != "", trimws(receptor) != "")
+candidates <- candidates %>% filter(!is.na(ligand_key), !is.na(receptor_key))
 
-# convert displayed NK name to metadata name
-candidates$source_group <- ifelse(candidates$source == "Normal_NK", "Normal_NK_fixed", candidates$source)
-candidates$target_group <- ifelse(candidates$target == "Normal_NK", "Normal_NK_fixed", candidates$target)
+candidates$source_group <- candidates$source
+candidates$target_group <- candidates$target
 
 # load Seurat object
 seurat_object <- load_pipeline_seurat()
 seurat_object <- JoinLayers(seurat_object, assay = "RNA")
 DefaultAssay(seurat_object) <- "RNA"
 
-# split ligand and receptor complexes into individual genes
+# split ligand and receptor keys into individual genes
 split_genes <- function(x) {
   x <- x[!is.na(x) & x != ""]
   unique(trimws(unlist(strsplit(x, "_", fixed = TRUE))))
 }
 
-candidate_genes <- unique(c(split_genes(candidates$ligand), split_genes(candidates$receptor)))
+candidate_genes <- unique(c(split_genes(candidates$ligand_key), split_genes(candidates$receptor_key)))
 missing_genes <- setdiff(candidate_genes, rownames(seurat_object))
 if (length(missing_genes) > 0) cat("Missing genes:", paste(missing_genes, collapse = ", "), "\n")
 candidate_genes <- intersect(candidate_genes, rownames(seurat_object))
@@ -72,8 +71,8 @@ summarise_gene <- function(gene_name, cell_group, condition_name) {
 
 # calculate expression for one candidate
 summarise_candidate <- function(candidate) {
-  ligand_genes <- intersect(split_genes(candidate$ligand), candidate_genes)
-  receptor_genes <- intersect(split_genes(candidate$receptor), candidate_genes)
+  ligand_genes <- intersect(split_genes(candidate$ligand_key), candidate_genes)
+  receptor_genes <- intersect(split_genes(candidate$receptor_key), candidate_genes)
   conditions_to_check <- if (!is.na(candidate$condition) && candidate$condition != "") candidate$condition else conditions
   bind_rows(lapply(conditions_to_check, function(condition_name) {
     ligand_results <- bind_rows(lapply(ligand_genes, function(gene_name) summarise_gene(gene_name, candidate$source_group, condition_name) %>% mutate(gene = gene_name, gene_role = "Ligand", cell_group = candidate$source)))
@@ -85,12 +84,7 @@ summarise_candidate <- function(candidate) {
 expression_results <- bind_rows(lapply(seq_len(nrow(candidates)), function(i) summarise_candidate(candidates[i, ])))
 expression_results <- expression_results %>% mutate(mean_expression = round(mean_expression, 3), percent_expressing = round(percent_expressing, 1), condition = factor(condition, levels = conditions))
 
-clean_group <- function(x) {
-  x <- gsub("Normal_NK_fixed", "Normal_NK", x)
-  x <- gsub("Normal_", "", x)
-  x <- gsub("Malignant_", "", x)
-  gsub("_", " ", x)
-}
+clean_group <- clean_group_label
 
 expression_results <- expression_results %>% mutate(source_plot = clean_group(source), target_plot = clean_group(target), interaction_plot = paste0(ligand, " -> ", receptor, " | ", source_plot, " -> ", target_plot), gene_plot = paste(gene_role, gene, sep = ": "))
 expression_results$interaction_plot <- factor(expression_results$interaction_plot, levels = rev(unique(expression_results$interaction_plot)))

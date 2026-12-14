@@ -35,7 +35,7 @@ input_data <- NULL
 prepare_data <- function(input_table, condition_name) {
   condition_folder <- condition_info$folder[condition_info$condition == condition_name]
   cellchat_object <- readRDS(file.path(cellchat_folder, condition_folder, paste0(condition_folder, "_cellchat.rds")))
-  subsetCommunication(cellchat_object) %>% filter(keep_focused_pairs(source, target), pval < 0.05) %>% group_by(source, target, ligand, receptor) %>% summarise(pathway = paste(unique(pathway_name), collapse = ";"), score = max(prob), pvalue = min(pval), .groups = "drop") %>% mutate(condition = condition_name, interaction_id = paste(source, target, ligand, receptor, sep = " | "), cell_pair = paste(source, target, sep = " -> "), ligand_receptor = paste(ligand, receptor, sep = " -> ")) %>% arrange(desc(score)) %>% mutate(rank = row_number(), percentile = percent_rank(score))
+  subsetCommunication(cellchat_object) %>% filter(keep_focused_pairs(source, target), pval < pvalue_cutoff) %>% group_by(source, target, ligand, receptor) %>% summarise(pathway = paste(unique(pathway_name), collapse = ";"), score = max(prob), pvalue = min(pval), .groups = "drop") %>% mutate(condition = condition_name, interaction_id = paste(source, target, ligand, receptor, sep = " | "), cell_pair = paste(source, target, sep = " -> "), ligand_receptor = paste(ligand, receptor, sep = " -> ")) %>% add_lr_keys(complex_map = dona_complex_map_cellchat(cellchat_object@DB$complex)) %>% dona_rank_interactions(higher_is_better = TRUE)
 }
 
 # prepare every condition
@@ -53,7 +53,7 @@ if (n_conditions == 2) {
 }
 
 # select top 20 interactions per condition
-top_interactions <- ranked_results %>% group_by(condition) %>% slice_max(score, n = 20, with_ties = FALSE) %>% ungroup() %>% mutate(cell_pair_plot = gsub("Normal_NK_fixed", "Normal_NK", cell_pair), plot_label = paste(ligand_receptor, cell_pair_plot, sep = " | "))
+top_interactions <- ranked_results %>% group_by(condition) %>% slice_max(score, n = top_n_plot, with_ties = FALSE) %>% ungroup() %>% mutate(cell_pair_plot = paste(clean_group_label(source), clean_group_label(target), sep = " -> "), plot_label = paste(ligand_receptor, cell_pair_plot, sep = " | "))
 
 # plot top interactions
 interaction_plot <- ggplot(top_interactions, aes(x = reorder(plot_label, score), y = score)) + geom_col() + coord_flip() + facet_wrap(~condition, scales = "free_y") + theme_classic() + theme(axis.text.y = element_text(size = 7), plot.title = element_text(hjust = 0.5)) + labs(title = "Top CellChat interactions within each condition", x = "Ligand receptor pair | Sender receiver pair", y = "CellChat communication probability")

@@ -1,11 +1,25 @@
-url: ~
+url: https://lodan-elmugamer.github.io/DONA/
 template:
   bootstrap: 5
 reference:
-- title: Main workflow
+- title: Running the pipeline
   contents:
   - dona_copy_pipeline
   - dona_pipeline_path
+  - dona_check_dependencies
   - dona_run
   - dona_run_cellphonedb
   - dona_run_downstream
+- title: Matching ligands and receptors across tools
+  contents:
+  - dona_lr_key
+  - dona_lr_genes
+  - dona_complex_map_cellphonedb
+  - dona_complex_map_cellchat
+- title: Ranking and consensus
+  contents:
+  - dona_rank_interactions
+  - dona_find_overlaps
+  - dona_classify_changes
+  - dona_keep_pairs
+  - dona_clean_labels

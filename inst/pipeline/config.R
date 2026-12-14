@@ -1,9 +1,11 @@
 # ============================================================
-# LR pipeline configuration
+# DONA pipeline configuration
 #
-# Edit the values below before running the scripts.
-# Run scripts from the main LR_pipeline_refactored folder.
+# Edit the values below before running the pipeline.
+# The pipeline scripts are run from the folder that contains this file.
 # ============================================================
+
+library(DONA)
 
 # input Seurat object
 seurat_file <- "path/to/your_seurat_object.rds"
@@ -11,15 +13,16 @@ seurat_file <- "path/to/your_seurat_object.rds"
 # main output folder
 results_folder <- "path/to/results/folder"
 
-# metadata columns
-celltype_column <- "analysis_group_fixed"
+# metadata column holding the cell group (cell type) of each cell
+celltype_column <- "cell_type"
 
 # condition settings
 # use NULL when the object contains only one condition or has no condition column
 # when NULL, the whole object is analysed once and saved under single_condition
 condition_column <- NULL
 
-# optional condition values to run
+# optional condition values to run, in order
+# with two conditions, the first is treated as "before" and the second as "after"
 # use NULL to automatically use every value found in condition_column
 condition_names <- NULL
 
@@ -27,10 +30,30 @@ condition_names <- NULL
 # use NULL to keep every cell group
 groups_of_interest <- NULL
 
-# optional groups used for focused malignant-normal ranking
+# optional sender and receiver groups to focus the rankings on
 # use NULL for both to rank all sender-receiver pairs
-malignant_focus <- NULL
-normal_focus <- NULL
+focus_senders <- NULL
+focus_receivers <- NULL
+# also keep pairs where a receiver group signals to a sender group
+focus_both_directions <- TRUE
+
+# CellPhoneDB database used for the CellPhoneDB run
+# DONA also reads it to translate CellPhoneDB complex names into genes
+# keep this the same as CPDB_ZIP when you run dona_run_cellphonedb()
+cellphonedb_database <- "resources/cellphonedb.zip"
+
+# thresholds
+pvalue_cutoff <- 0.05     # significance cutoff for CellChat, CellPhoneDB and SingleCellSignalR
+top_n_selected <- 2       # interactions selected per tool and change category
+top_per_method <- 3       # expression-supported candidates kept per tool in the final table
+min_tools <- 2            # tools that must report an interaction for it to count as an overlap
+min_standalone_tools <- 2 # standalone tools (not LIANA) needed for an overlap to be eligible
+top_n_overlaps <- 15      # overlaps per condition kept in the top overlap table
+top_n_plot <- 20          # interactions shown in the ranking plots
+
+# plot labels
+# regular expressions removed from cell group names in plots, e.g. c("^Normal_", "^Malignant_")
+label_remove_patterns <- NULL
 
 # reproducibility
 pipeline_seed <- 123
@@ -98,6 +121,19 @@ get_pipeline_conditions <- function(seurat_object = NULL) {
 
 # focused sender-receiver filter shared by ranking scripts
 keep_focused_pairs <- function(source, target) {
-  if (is.null(malignant_focus) || is.null(normal_focus)) return(rep(TRUE, length(source)))
-  return((source %in% malignant_focus & target %in% normal_focus) | (source %in% normal_focus & target %in% malignant_focus))
+  dona_keep_pairs(source, target, focus_senders, focus_receivers, focus_both_directions)
+}
+
+# readable cell group names for plots
+clean_group_label <- function(x) {
+  dona_clean_labels(x, remove = label_remove_patterns)
+}
+
+# add tool-independent ligand and receptor keys
+add_lr_keys <- function(x, complex_map = NULL) {
+  x$ligand_key <- dona_lr_key(x$ligand, complex_map)
+  x$receptor_key <- dona_lr_key(x$receptor, complex_map)
+  unresolved <- sum(is.na(x$ligand_key) | is.na(x$receptor_key))
+  if (unresolved > 0) cat("Interactions whose ligand or receptor could not be resolved to genes:", unresolved, "\n")
+  x
 }

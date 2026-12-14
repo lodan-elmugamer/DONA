@@ -1,4 +1,8 @@
 ^\.github$
 ^_pkgdown\.yml$
 ^CITATION\.cff$
+^LICENSE\.md$
 ^PACKAGE_SUBMISSION_GUIDE\.md$
+^docs$
+^.*\.Rproj$
+^\.Rproj\.user$

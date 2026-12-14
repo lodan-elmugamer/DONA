@@ -101,3 +101,39 @@ dona_run_cellphonedb <- function(project_folder = ".", env = character()) {
   if (!identical(status, 0L)) stop("CellPhoneDB ended with exit status ", status, ".")
   invisible(status)
 }
+
+#' Check which packages the DONA pipeline needs
+#'
+#' The pipeline scripts use several large packages that are not installed with
+#' DONA itself. This function lists which of them are missing and shows how to
+#' install them.
+#'
+#' @param quiet When `FALSE`, prints a short report.
+#'
+#' @return A data frame with one row per package, invisibly.
+#' @export
+dona_check_dependencies <- function(quiet = FALSE) {
+  packages <- data.frame(
+    package = c("dplyr", "tidyr", "ggplot2", "viridis", "patchwork", "Matrix", "Seurat", "SeuratObject",
+                "SingleCellExperiment", "SingleCellSignalR", "BulkSignalR", "CellChat", "liana"),
+    source = c(rep("CRAN", 8), rep("Bioconductor", 3), "GitHub: jinworks/CellChat", "GitHub: saezlab/liana"),
+    stringsAsFactors = FALSE
+  )
+  packages$installed <- vapply(packages$package, requireNamespace, logical(1), quietly = TRUE)
+  if (!quiet) {
+    missing <- packages[!packages$installed, , drop = FALSE]
+    if (nrow(missing) == 0) {
+      message("All packages used by the DONA pipeline are installed.")
+    } else {
+      message("Missing packages: ", paste(missing$package, collapse = ", "))
+      cran <- missing$package[missing$source == "CRAN"]
+      bioc <- missing$package[missing$source == "Bioconductor"]
+      github <- sub("^GitHub: ", "", missing$source[grepl("^GitHub", missing$source)])
+      if (length(cran)) message('install.packages(c("', paste(cran, collapse = '", "'), '"))')
+      if (length(bioc)) message('BiocManager::install(c("', paste(bioc, collapse = '", "'), '"))')
+      if (length(github)) message('remotes::install_github(c("', paste(github, collapse = '", "'), '"))')
+      message("CellPhoneDB runs in Python and is installed separately (pip install cellphonedb).")
+    }
+  }
+  invisible(packages)
+}

@@ -39,10 +39,7 @@ receptor_col <- "R"
 score_col <- "LR.score"
 
 clean_label <- function(x) {
-  x <- gsub("Normal_NK_fixed", "Normal_NK", x)
-  x <- gsub("Normal_", "", x)
-  x <- gsub("Malignant_", "", x)
-  x <- gsub("_", " ", x)
+  x <- clean_group_label(x)
   x <- gsub(" vs ", " -> ", x)
   return(x)
 }
@@ -53,7 +50,7 @@ scr$score <- scr[[score_col]]
 scr$interaction_label <- paste(scr$ligand_receptor, scr$cell_pair, sep = " | ")
 write.csv(scr, file.path(csv_folder, "singlecellsignalr_combined_results.csv"), row.names = FALSE)
 
-scr_significant <- scr[scr$pval < 0.05, ]
+scr_significant <- scr[scr$pval < pvalue_cutoff, ]
 exact_summary <- aggregate(score ~ condition + interaction_label, data = scr_significant, FUN = mean)
 top_exact <- unique(unlist(lapply(unique(exact_summary$condition), function(condition_name) head(exact_summary[exact_summary$condition == condition_name, ][order(exact_summary[exact_summary$condition == condition_name, ]$score, decreasing = TRUE), "interaction_label"], 10))))
 exact_plot_data <- exact_summary[exact_summary$interaction_label %in% top_exact, ]
@@ -76,7 +73,7 @@ if (nrow(condition_info) == 2) {
   change_data$difference <- change_data$condition_2_score - change_data$condition_1_score
   change_data$abs_difference <- abs(change_data$difference)
   change_data$interaction_label <- paste(change_data$ligand_receptor, change_data$cell_pair, sep = " | ")
-  top_change <- head(change_data[order(change_data$abs_difference, decreasing = TRUE), ], 20)
+  top_change <- head(change_data[order(change_data$abs_difference, decreasing = TRUE), ], top_n_plot)
   top_change$interaction_label <- factor(top_change$interaction_label, levels = rev(top_change$interaction_label))
   write.csv(top_change, file.path(csv_folder, "singlecellsignalr_largest_condition_changes.csv"), row.names = FALSE)
   changeplot <- ggplot(top_change, aes(x = interaction_label, y = difference)) + geom_col() + coord_flip() + theme_classic() + theme(axis.text.y = element_text(size = 7), plot.title = element_text(hjust = 0.5)) + labs(title = "Largest SingleCellSignalR changes between conditions", x = "Ligand receptor pair | Sender receiver pair", y = paste(condition_info$condition[2], "LRscore minus", condition_info$condition[1], "LRscore"))

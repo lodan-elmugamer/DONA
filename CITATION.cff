@@ -1,8 +1,19 @@
 cff-version: 1.2.0
-message: "Please cite DONA if you use it."
-title: "DONA: Decoding Overlapping Networks for Ligand–Receptor Analysis"
-version: 0.1.0
+message: "If you use DONA, please cite it using the metadata below."
+type: software
+title: "DONA: Decoding Overlapping Networks for Ligand-Receptor Analysis"
+abstract: "An R pipeline that runs CellChat, CellPhoneDB, LIANA and SingleCellSignalR on an annotated Seurat object, matches interactions across tools after translating protein complexes into genes, checks ligand and receptor expression, and compares conditions."
 authors:
-  - name: "LodanElmugamer"
+  - given-names: "Lodan"
+    family-names: "Elmugamer"
+    email: "lodanelmugamer@gmail.com"
+    affiliation: "University of Edinburgh"
+repository-code: "https://github.com/lodan-elmugamer/DONA"
 license: MIT
-date-released: 2026-07-24
+version: 0.1.0.9000
+keywords:
+  - single-cell RNA-seq
+  - cell-cell communication
+  - ligand-receptor analysis
+  - consensus
+  - R

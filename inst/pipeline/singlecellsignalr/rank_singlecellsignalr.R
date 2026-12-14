@@ -33,7 +33,7 @@ input_data <- read.csv(scsr_file, stringsAsFactors = FALSE, check.names = FALSE)
 
 # extract and rank one condition
 prepare_data <- function(input_table, condition_name) {
-  input_table %>% filter(condition == condition_name, pval < 0.05) %>% separate(population_pair, into = c("source", "target"), sep = "_vs_", remove = FALSE) %>% mutate(ligand = L, receptor = R, score = as.numeric(LR.score), pvalue = as.numeric(pval)) %>% filter(keep_focused_pairs(source, target)) %>% group_by(source, target, ligand, receptor) %>% summarise(score = max(score, na.rm = TRUE), pvalue = min(pvalue, na.rm = TRUE), .groups = "drop") %>% mutate(condition = condition_name, interaction_id = paste(source, target, ligand, receptor, sep = " | "), cell_pair = paste(source, target, sep = " -> "), ligand_receptor = paste(ligand, receptor, sep = " -> ")) %>% arrange(desc(score)) %>% mutate(rank = row_number(), percentile = percent_rank(score))
+  input_table %>% filter(condition == condition_name, pval < pvalue_cutoff) %>% separate(population_pair, into = c("source", "target"), sep = "_vs_", remove = FALSE) %>% mutate(ligand = L, receptor = R, score = as.numeric(LR.score), pvalue = as.numeric(pval)) %>% filter(keep_focused_pairs(source, target)) %>% group_by(source, target, ligand, receptor) %>% summarise(score = max(score, na.rm = TRUE), pvalue = min(pvalue, na.rm = TRUE), .groups = "drop") %>% mutate(condition = condition_name, interaction_id = paste(source, target, ligand, receptor, sep = " | "), cell_pair = paste(source, target, sep = " -> "), ligand_receptor = paste(ligand, receptor, sep = " -> ")) %>% add_lr_keys() %>% dona_rank_interactions(higher_is_better = TRUE)
 }
 
 # prepare every condition
@@ -51,7 +51,7 @@ if (n_conditions == 2) {
 }
 
 # select top 20 interactions per condition
-top_interactions <- ranked_results %>% group_by(condition) %>% slice_max(score, n = 20, with_ties = FALSE) %>% ungroup() %>% mutate(cell_pair_plot = gsub("Normal_NK_fixed", "Normal_NK", cell_pair), plot_label = paste(ligand_receptor, cell_pair_plot, sep = " | "))
+top_interactions <- ranked_results %>% group_by(condition) %>% slice_max(score, n = top_n_plot, with_ties = FALSE) %>% ungroup() %>% mutate(cell_pair_plot = paste(clean_group_label(source), clean_group_label(target), sep = " -> "), plot_label = paste(ligand_receptor, cell_pair_plot, sep = " | "))
 
 # plot top interactions
 interaction_plot <- ggplot(top_interactions, aes(x = reorder(plot_label, score), y = score)) + geom_col() + coord_flip() + facet_wrap(~condition, scales = "free_y") + theme_classic() + theme(axis.text.y = element_text(size = 7), plot.title = element_text(hjust = 0.5)) + labs(title = "Top SingleCellSignalR interactions within each condition", x = "Ligand receptor pair | Sender receiver pair", y = "SingleCellSignalR LRscore")

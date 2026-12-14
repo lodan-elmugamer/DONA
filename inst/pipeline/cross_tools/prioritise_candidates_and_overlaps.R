@@ -27,13 +27,12 @@ expression_folder <- file.path(comparison_folder, "candidate_expression")
 output_folder <- file.path(comparison_folder, "final_prioritisation")
 dir.create(output_folder, recursive = TRUE, showWarnings = FALSE)
 
-# set number of candidates
-top_per_method <- 3
+# top_per_method is set in config.R
 
 # load classified interactions and expression results
 all_tools <- read.csv(file.path(comparison_folder, "all_tools_classified_interactions.csv"), stringsAsFactors = FALSE, check.names = FALSE)
 expression_results <- read.csv(file.path(expression_folder, "all_tools_candidate_expression.csv"), stringsAsFactors = FALSE, check.names = FALSE)
-selected_candidates <- all_tools %>% filter(selected_top_two %in% c(TRUE, "TRUE"), !is.na(ligand), !is.na(receptor), trimws(ligand) != "", trimws(receptor) != "")
+selected_candidates <- all_tools %>% filter(selected %in% c(TRUE, "TRUE"), !is.na(ligand), !is.na(receptor), trimws(ligand) != "", trimws(receptor) != "")
 expression_results <- expression_results %>% filter(!is.na(ligand), !is.na(receptor), trimws(ligand) != "", trimws(receptor) != "", !is.na(gene), trimws(gene) != "")
 
 # summarise expression support for each candidate and condition
