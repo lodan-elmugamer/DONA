@@ -16,5 +16,13 @@ source("03_stability.R")          # subsampling stability (reruns DONA, slow)
 source("04_liana_comparison.R")   # DONA consensus vs each tool alone, including LIANA (IFNB)
 ```
 
+`05_paml_patients.R` reruns DONA for each paediatric AML patient with a
+diagnosis and a relapse sample. It takes many hours, so run it from Terminal:
+
+```bash
+cd path/to/DONA/paper
+caffeinate -i Rscript 05_paml_patients.R
+```
+
 Outputs (CSV tables, PNG and PDF figures) are written to the `paper_output`
 folder set in `paper_config.R`.
