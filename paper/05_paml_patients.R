@@ -35,7 +35,7 @@ min_cells <- 10 # a cell group needs this many cells in both samples of a patien
 
 # cell groups used in the thesis analysis
 malignant_groups <- c("Malignant_HSC", "Malignant_Progenitor")
-normal_groups <- c("Normal_CD4_Naive", "Normal_CD8_Memory", "Normal_NK", "Normal_B_Cell")
+normal_groups <- c("Normal_CD4_Naive", "Normal_CD8_Memory", "Normal_NK_fixed", "Normal_B_Cell")
 
 # cohort-level findings to check in each patient
 # receptors list every name the receptor can appear under
@@ -229,6 +229,20 @@ if (!is.null(all_changes) && nrow(all_changes) > 0) {
     summarise(patients = n_distinct(patient), cell_pairs = paste(unique(paste(source, "to", target)), collapse = "; "), .groups = "drop") %>%
     arrange(desc(patients))
   save_table(recurring_changes, "05_paml_recurring_changes")
+
+  # does a change go the same way in most patients?
+  # (patients where it appears vs disappears, tested with a sign test)
+  direction <- recurring_changes %>%
+    group_by(ligand_key, receptor_key) %>%
+    summarise(appears = sum(patients[change_category == "Appears"]),
+              disappears = sum(patients[change_category == "Disappears"]), .groups = "drop") %>%
+    filter(appears + disappears >= 3) %>%
+    mutate(p_value = as.numeric(mapply(function(a, d) binom.test(a, a + d)$p.value, appears, disappears)),
+           fdr = p.adjust(p_value, method = "BH")) %>%
+    arrange(p_value)
+  save_table(direction, "05_paml_change_direction")
+  cat("\nChanges that go the same way in most patients:\n")
+  print(head(direction, 10))
   cat("\nChanges found in the most patients:\n")
   print(head(recurring_changes, 15))
 }
