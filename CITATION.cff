@@ -10,7 +10,8 @@ authors:
     affiliation: "University of Edinburgh"
 repository-code: "https://github.com/lodan-elmugamer/DONA"
 license: MIT
-version: 0.1.0.9000
+version: 0.2.0
+date-released: 2026-12-14
 keywords:
   - single-cell RNA-seq
   - cell-cell communication
