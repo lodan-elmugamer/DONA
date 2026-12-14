@@ -13,6 +13,7 @@ setwd("path/to/DONA/paper")
 source("01_consensus_changes.R")  # single-tool vs consensus condition changes (IFNB)
 source("02_complex_matching.R")   # name vs gene matching across datasets
 source("03_stability.R")          # subsampling stability (reruns DONA, slow)
+source("04_liana_comparison.R")   # DONA consensus vs each tool alone, including LIANA (IFNB)
 ```
 
 Outputs (CSV tables, PNG and PDF figures) are written to the `paper_output`
