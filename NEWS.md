@@ -10,7 +10,7 @@
 
 - Interactions are now matched across tools on ligand and receptor keys built from their genes (`dona_lr_key()`), so the same complex is recognised whatever name each tool gives it. Complex maps are read from the CellPhoneDB database (`dona_complex_map_cellphonedb()`) and the CellChat database (`dona_complex_map_cellchat()`).
 - The core steps are now tested package functions: `dona_rank_interactions()`, `dona_find_overlaps()`, `dona_classify_changes()`, `dona_keep_pairs()` and `dona_clean_labels()`.
-- New `dona_check_dependencies()` lists the pipeline packages that are missing and how to install them.
+- New `dona_check_dependencies()` lists the pipeline packages that are missing and how to install them, including `sparseMatrixStats` and `DelayedMatrixStats`, which LIANA needs but does not install itself.
 - Thresholds that were fixed in the scripts are now settings in `config.R`: `pvalue_cutoff`, `top_n_selected`, `top_per_method`, `min_tools`, `min_standalone_tools`, `top_n_overlaps` and `top_n_plot`.
 
 ## Breaking changes

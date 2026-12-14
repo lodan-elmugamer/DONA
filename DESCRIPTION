@@ -31,6 +31,8 @@ Suggests:
     SingleCellExperiment,
     SingleCellSignalR,
     BulkSignalR,
+    sparseMatrixStats,
+    DelayedMatrixStats,
     CellChat,
     liana,
     testthat (>= 3.0.0),

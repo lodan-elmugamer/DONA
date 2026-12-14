@@ -115,8 +115,9 @@ dona_run_cellphonedb <- function(project_folder = ".", env = character()) {
 dona_check_dependencies <- function(quiet = FALSE) {
   packages <- data.frame(
     package = c("dplyr", "tidyr", "ggplot2", "viridis", "patchwork", "Matrix", "Seurat", "SeuratObject",
-                "SingleCellExperiment", "SingleCellSignalR", "BulkSignalR", "CellChat", "liana"),
-    source = c(rep("CRAN", 8), rep("Bioconductor", 3), "GitHub: jinworks/CellChat", "GitHub: saezlab/liana"),
+                "SingleCellExperiment", "SingleCellSignalR", "BulkSignalR", "sparseMatrixStats", "DelayedMatrixStats",
+                "CellChat", "liana"),
+    source = c(rep("CRAN", 8), rep("Bioconductor", 5), "GitHub: jinworks/CellChat", "GitHub: saezlab/liana"),
     stringsAsFactors = FALSE
   )
   packages$installed <- vapply(packages$package, requireNamespace, logical(1), quietly = TRUE)
