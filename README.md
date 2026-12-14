@@ -2,6 +2,7 @@
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/lodan-elmugamer/DONA/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/lodan-elmugamer/DONA/actions/workflows/R-CMD-check.yaml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25204983.svg)](https://doi.org/10.5281/zenodo.25204983)
 <!-- badges: end -->
 
 Different cell-cell communication tools often disagree. DONA runs four of them on the same annotated Seurat object, puts their results on a common scale and tells you which interactions they agree on and which are actually expressed by the cells involved.
@@ -75,7 +76,9 @@ changes <- dona_classify_changes(all_tools_long, c("diagnosis", "relapse"))
 
 ## Citation
 
-If you use DONA, please cite it as described in [`CITATION.cff`](CITATION.cff).
+If you use DONA, please cite it:
+
+> Elmugamer, L. (2026). DONA: Decoding Overlapping Networks for Ligand-Receptor Analysis (Version 0.2.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25204983
 
 ## Author
 
