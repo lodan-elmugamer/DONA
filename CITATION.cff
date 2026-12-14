@@ -8,6 +8,7 @@ authors:
     family-names: "Elmugamer"
     email: "lodanelmugamer@gmail.com"
     affiliation: "University of Edinburgh"
+doi: "10.5281/zenodo.25204983"
 repository-code: "https://github.com/lodan-elmugamer/DONA"
 license: MIT
 version: 0.2.0
