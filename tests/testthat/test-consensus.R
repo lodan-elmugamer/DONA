@@ -74,3 +74,45 @@ test_that("focus pairs and labels behave", {
   expect_true(all(dona_keep_pairs(c("A", "B"), c("B", "A"))))
   expect_equal(dona_clean_labels("Normal_NK_cells", remove = "^Normal_"), "NK cells")
 })
+
+test_that("the matching report counts what gene matching adds", {
+  rep <- dona_matching_report(make_long())
+  expect_equal(rep$summary$overlaps_by_name, 1)   # only CD58-CD2 shares names
+  expect_equal(rep$summary$overlaps_by_gene, 2)   # TGFB1-TGFBR1_TGFBR2 found too
+  expect_equal(rep$summary$new_overlaps, 1)
+  expect_equal(rep$summary$overlaps_with_complexes, 1)
+  expect_equal(rep$gained$ligand_key, "TGFB1")
+  expect_equal(rep$gained$name_support, 1)
+  expect_equal(rep$gained$method_count, 3)
+})
+
+test_that("gene matching can add tools to an overlap names already found", {
+  x <- make_long()
+  x$receptor[2] <- "TGFBR1_TGFBR2"   # CellPhoneDB and LIANA now share a name
+  rep <- dona_matching_report(x)
+  expect_equal(rep$summary$new_overlaps, 0)
+  expect_equal(rep$summary$more_tools_agree, 1)
+})
+
+test_that("consensus changes count tools that agree on the same change", {
+  x <- data.frame(
+    method = c("CellChat", "CellPhoneDB", "LIANA", "SingleCellSignalR", "CellChat", "LIANA"),
+    source = "Mono", target = "CD8 T",
+    ligand_key = c("CXCL10", "CXCL10", "CXCL10", "CXCL10", "TGFB1", "TGFB1"),
+    receptor_key = c("CXCR3", "CXCR3", "CXCR3", "CXCR3", "TGFBR1_TGFBR2", "TGFBR1_TGFBR2"),
+    change_category = c("Appears", "Appears", "Appears", "Present_in_both", "Disappears", "Appears"),
+    ranking_value = c(0.9, 0.8, 0.7, 0.5, 0.4, 0.3)
+  )
+  out <- dona_consensus_changes(x, min_tools = 1)
+  cx <- out[out$ligand_key == "CXCL10" & out$change_category == "Appears", ]
+  expect_equal(cx$n_tools, 3)
+  expect_equal(cx$methods, "CellChat; CellPhoneDB; LIANA")
+  expect_false(any(out$change_category == "Present_in_both"))
+  expect_equal(nrow(dona_consensus_changes(x, min_tools = 2)), 1)
+  expect_equal(nrow(dona_consensus_changes(x[0, ], min_tools = 2)), 0)
+})
+
+test_that("the matching report counts complexes missed by names", {
+  rep <- dona_matching_report(make_long())
+  expect_equal(rep$summary$complex_overlaps_missed_by_names, 1)
+})

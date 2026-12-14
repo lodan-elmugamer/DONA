@@ -58,6 +58,14 @@ dir.create(file.path(results_folder, "comparison"), recursive = TRUE, showWarnin
 write.csv(all_tools_classified, file.path(results_folder, "comparison/all_tools_classified_interactions.csv"), row.names = FALSE)
 write.csv(all_tools_long, file.path(results_folder, "comparison/all_tools_ranked_interactions_long.csv"), row.names = FALSE)
 
+# changes between the two conditions that several tools agree on
+if (n_conditions == 2) {
+  consensus_changes <- dona_consensus_changes(all_tools_classified, min_tools = min_tools)
+  write.csv(consensus_changes, file.path(results_folder, "comparison/consensus_condition_changes.csv"), row.names = FALSE)
+  cat("\nCondition changes supported by at least", min_tools, "tools:\n")
+  print(table(consensus_changes$change_category, consensus_changes$n_tools))
+}
+
 run_r_script("cross_tools/cross_tool_expression_analysis.R")
 run_r_script("cross_tools/candidate_expression_all_tools.R")
 run_r_script("cross_tools/find_multi_tool_overlaps_and_expression.R")

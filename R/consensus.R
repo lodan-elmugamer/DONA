@@ -176,3 +176,96 @@ dona_clean_labels <- function(x, remove = NULL, underscores_to_spaces = TRUE) {
   if (underscores_to_spaces) x <- gsub("_", " ", x, fixed = TRUE)
   x
 }
+
+#' Compare matching on tool names with matching on genes
+#'
+#' Shows how many cross-tool overlaps are found when interactions are matched
+#' on the names each tool reports, compared with matching on gene-based keys
+#' (see [dona_lr_key()]). Interactions found only with gene matching are
+#' usually complexes that the tools name differently.
+#'
+#' @inheritParams dona_find_overlaps
+#'
+#' @return A list with `summary` (one row per condition, including how many
+#'   overlaps involving complexes name matching misses) and `gained` (the
+#'   overlaps that gene matching finds or supports with more tools than
+#'   name matching does).
+#' @export
+dona_matching_report <- function(x, min_tools = 2, aggregate_methods = "LIANA", min_standalone = 2) {
+  x <- as.data.frame(x, stringsAsFactors = FALSE)
+  x <- x[!is.na(x$ligand_key) & !is.na(x$receptor_key), , drop = FALSE]
+  by_key <- dona_find_overlaps(x, min_tools = min_tools, aggregate_methods = aggregate_methods, min_standalone = min_standalone)
+
+  name_id <- paste(x$condition, x$source, x$target, x$ligand, x$receptor, sep = "\r")
+  name_counts <- tapply(x$method, name_id, function(m) length(unique(m)))
+  x$name_support <- as.integer(name_counts[name_id])
+  key_id <- paste(x$condition, x$source, x$target, x$ligand_key, x$receptor_key, sep = " | ")
+  best_name_support <- tapply(x$name_support, key_id, max)
+
+  if (nrow(by_key) > 0) {
+    by_key$name_support <- as.integer(best_name_support[by_key$interaction_id])
+    by_key$involves_complex <- grepl("_", by_key$ligand_key) | grepl("_", by_key$receptor_key)
+    by_key$found_by_names <- by_key$name_support >= min_tools
+  }
+  gained <- by_key[nrow(by_key) > 0 & by_key$method_count > by_key$name_support, , drop = FALSE]
+  rownames(gained) <- NULL
+
+  conditions <- unique(x$condition)
+  summary <- do.call(rbind, lapply(conditions, function(cond) {
+    k <- by_key[by_key$condition == cond, , drop = FALSE]
+    n_name <- sum(name_counts[startsWith(names(name_counts), paste0(cond, "\r"))] >= min_tools)
+    data.frame(
+      condition = cond,
+      overlaps_by_name = n_name,
+      overlaps_by_gene = nrow(k),
+      new_overlaps = sum(!k$found_by_names),
+      more_tools_agree = sum(k$found_by_names & k$method_count > k$name_support),
+      overlaps_with_complexes = sum(k$involves_complex),
+      complex_overlaps_missed_by_names = sum(k$involves_complex & !k$found_by_names),
+      stringsAsFactors = FALSE
+    )
+  }))
+  list(summary = summary, gained = gained)
+}
+
+#' Find condition changes that several tools agree on
+#'
+#' Takes the per-tool change calls from [dona_classify_changes()] and counts,
+#' for each interaction, how many tools put it in the same change category
+#' (`Appears`, `Disappears` or `Present_in_both`). Interactions are matched on
+#' ligand and receptor keys, so complexes match across tools.
+#'
+#' @param x Output of [dona_classify_changes()]. Needs `method`, `source`,
+#'   `target`, `ligand_key`, `receptor_key` and `change_category`.
+#' @param min_tools Minimum number of tools that must agree.
+#' @param categories Change categories to keep.
+#'
+#' @return A data frame with one row per interaction and category, with
+#'   `n_tools`, `methods` and `mean_ranking_value`, sorted by agreement.
+#' @export
+dona_consensus_changes <- function(x, min_tools = 2, categories = c("Appears", "Disappears")) {
+  needed <- c("method", "source", "target", "ligand_key", "receptor_key", "change_category")
+  missing <- setdiff(needed, colnames(x))
+  if (length(missing) > 0) stop("Missing column(s): ", paste(missing, collapse = ", "))
+  x <- as.data.frame(x, stringsAsFactors = FALSE)
+  x <- x[x$change_category %in% categories & !is.na(x$ligand_key) & !is.na(x$receptor_key), , drop = FALSE]
+  if (!"ranking_value" %in% colnames(x)) x$ranking_value <- NA_real_
+  if (nrow(x) == 0) {
+    return(data.frame(change_category = character(), source = character(), target = character(),
+                      ligand_key = character(), receptor_key = character(), n_tools = integer(),
+                      methods = character(), mean_ranking_value = numeric()))
+  }
+  key_columns <- c("change_category", "source", "target", "ligand_key", "receptor_key")
+  group <- do.call(paste, c(x[key_columns], sep = "\r"))
+  pieces <- split(seq_len(nrow(x)), factor(group, levels = unique(group)))
+  out <- do.call(rbind, lapply(pieces, function(i) {
+    methods <- sort(unique(x$method[i]))
+    data.frame(x[i[1], key_columns, drop = FALSE], n_tools = length(methods),
+               methods = paste(methods, collapse = "; "),
+               mean_ranking_value = mean(x$ranking_value[i], na.rm = TRUE), stringsAsFactors = FALSE)
+  }))
+  out <- out[out$n_tools >= min_tools, , drop = FALSE]
+  out <- out[order(out$change_category, -out$n_tools, -out$mean_ranking_value), , drop = FALSE]
+  rownames(out) <- NULL
+  out
+}

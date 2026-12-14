@@ -1,7 +1,7 @@
 Package: DONA
 Type: Package
 Title: Consensus Ligand-Receptor Analysis Across Cell-Cell Communication Tools
-Version: 0.2.0
+Version: 0.2.0.9000
 Authors@R:
     person("Lodan", "Elmugamer", email = "lodanelmugamer@gmail.com",
            role = c("aut", "cre"))
