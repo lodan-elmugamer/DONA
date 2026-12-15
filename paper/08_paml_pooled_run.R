@@ -3,14 +3,11 @@
 #
 # Purpose:
 # This script runs DONA once on the whole paediatric AML cohort,
-# diagnosis against relapse, so it can sit next to the other
-# two-condition datasets in 09_change_benchmark.R. Script 05
-# runs the same patients one at a time instead.
+# diagnosis against relapse. Script 05 runs the same patients
+# one at a time instead.
 #
 # The cohort is large, so each cell group is cut down to the
-# same number of cells in both conditions and capped, which
-# keeps the run feasible and stops cell numbers from driving
-# the condition changes.
+# same number of cells in both conditions and capped.
 #
 # Output:
 # A DONA results folder inside the pAML folder set in
