@@ -19,7 +19,14 @@ seurat_files <- c(PBMC3K = "~/Desktop/DONA_test/pbmc3k.rds",
                   IFNB = "~/Desktop/DONA_ifnb/ifnb.rds")
 
 # paediatric AML object (Lambo et al. 2023), used by 05_paml_patients.R
-paml_file <- "~/Desktop/pAML/pAML.rds"
+paml_file <- "~/Desktop/DONA_pAML/pAML.rds"
+
+# folder for the adult AML dataset (van Galen et al. 2019, GSE116256)
+# 06_adult_aml_prepare.R downloads the data here, 07 runs DONA on it
+adult_aml_folder <- "~/Desktop/DONA_adult_aml"
+
+# pooled paediatric AML DONA run, if there is one (used by 08_change_benchmark.R)
+paml_results <- "~/Desktop/DONA_pAML/results"
 
 # Python environment with CellPhoneDB (used by 03_stability.R and 05_paml_patients.R)
 cellphonedb_venv <- "~/Desktop/DONA_test/cpdb-venv"

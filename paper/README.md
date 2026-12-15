@@ -24,5 +24,18 @@ cd path/to/DONA/paper
 caffeinate -i Rscript 05_paml_patients.R
 ```
 
-Outputs (CSV tables, PNG and PDF figures) are written to the `paper_output`
-folder set in `paper_config.R`.
+`06_adult_aml_prepare.R` downloads van Galen et al. (2019) from GEO and builds
+two comparisons from it: healthy donor marrow against AML at diagnosis, and
+diagnosis against on-treatment. `07_adult_aml_run.R` runs DONA on both.
+
+```bash
+Rscript 06_adult_aml_prepare.R
+caffeinate -i Rscript 07_adult_aml_run.R
+```
+
+`08_change_benchmark.R` repeats the test in script 01 on every two-condition
+dataset that has a finished run, so the result is not tied to one dataset.
+
+```r
+source("08_change_benchmark.R")
+```
