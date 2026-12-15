@@ -24,5 +24,14 @@ cd path/to/DONA/paper
 caffeinate -i Rscript 05_paml_patients.R
 ```
 
+The adult AML scripts work the same way. `06_adult_aml_prepare.R` downloads
+van Galen et al. (2019) from GEO and builds one object per patient, then
+`07_adult_aml_patients.R` runs DONA on each of them:
+
+```bash
+Rscript 06_adult_aml_prepare.R
+caffeinate -i Rscript 07_adult_aml_patients.R
+```
+
 Outputs (CSV tables, PNG and PDF figures) are written to the `paper_output`
 folder set in `paper_config.R`.
