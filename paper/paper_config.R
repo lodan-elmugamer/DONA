@@ -29,8 +29,9 @@ paml_file <- "~/Desktop/DONA_pAML/pAML.rds"
 # 06_adult_aml_prepare.R downloads the data here, 07 runs DONA on it
 adult_aml_folder <- "~/Desktop/DONA_adult_aml"
 
-# pooled paediatric AML DONA run, if there is one (used by 08_change_benchmark.R)
+# pooled paediatric AML run built by 08_paml_pooled_run.R
 paml_results <- "~/Desktop/DONA_pAML/results"
+paml_pooled_file <- "~/Desktop/DONA_pAML/paml_pooled.rds"
 
 # Python environment with CellPhoneDB (used by 03_stability.R and 05_paml_patients.R)
 cellphonedb_venv <- "~/Desktop/DONA_test/cpdb-venv"
