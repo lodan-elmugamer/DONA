@@ -24,22 +24,19 @@ cd path/to/DONA/paper
 caffeinate -i Rscript 05_paml_patients.R
 ```
 
-The adult AML scripts work the same way. `06_adult_aml_prepare.R` downloads
-van Galen et al. (2019) from GEO and builds one object per patient from their
-diagnosis sample, then `07_adult_aml_patients.R` runs DONA on each of them:
+The adult AML scripts add a second two-condition dataset.
+`06_adult_aml_prepare.R` downloads van Galen et al. (2019) from GEO and builds
+one object with the diagnosis and on-treatment samples of every patient who has
+both, then `07_adult_aml_run.R` runs DONA on it:
 
 ```bash
 Rscript 06_adult_aml_prepare.R
-caffeinate -i Rscript 07_adult_aml_patients.R
+caffeinate -i Rscript 07_adult_aml_run.R
 ```
 
-`08_cross_patient_reproducibility.R` is the method benchmark. It reuses the
-patient runs from 05 and 07 and asks whether the DONA consensus finds the same
-interactions in different patients more often than any single tool does.
+`08_change_benchmark.R` repeats the test in script 01 on every two-condition
+dataset that has a finished run, so the result is not tied to one dataset.
 
 ```r
-source("08_cross_patient_reproducibility.R")
+source("08_change_benchmark.R")
 ```
-
-Outputs (CSV tables, PNG and PDF figures) are written to the `paper_output`
-folder set in `paper_config.R`.
