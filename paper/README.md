@@ -24,10 +24,9 @@ cd path/to/DONA/paper
 caffeinate -i Rscript 05_paml_patients.R
 ```
 
-The adult AML scripts add a second two-condition dataset.
 `06_adult_aml_prepare.R` downloads van Galen et al. (2019) from GEO and builds
-one object with the diagnosis and on-treatment samples of every patient who has
-both, then `07_adult_aml_run.R` runs DONA on it:
+two comparisons from it: healthy donor marrow against AML at diagnosis, and
+diagnosis against on-treatment. `07_adult_aml_run.R` runs DONA on both.
 
 ```bash
 Rscript 06_adult_aml_prepare.R

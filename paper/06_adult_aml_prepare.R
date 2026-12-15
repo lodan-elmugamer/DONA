@@ -3,28 +3,27 @@
 #
 # Purpose:
 # This script downloads the adult AML dataset (van Galen et al.
-# 2019, GSE116256) and builds one object holding the diagnosis
-# and on-treatment samples of every patient who has both.
+# 2019, GSE116256) and builds two comparisons from it:
 #
-# This is a second two-condition dataset, so the condition
-# changes DONA reports can be checked the same way as in
-# 01_consensus_changes.R.
+# 1. healthy    healthy donor marrow against AML at diagnosis.
+#               The leukaemic cells are compared with the
+#               healthy cells of the same hierarchy position,
+#               so the full range of cell groups is available.
+# 2. treatment  diagnosis against on-treatment, for patients
+#               who have both. A marrow during treatment holds
+#               few blasts, so this one is small.
 #
-# The samples are small and hold few healthy lymphocytes, so the
-# malignant subtypes are pooled into one group and the two T
-# cell groups are joined.
+# A marrow at diagnosis and a marrow during treatment hold very
+# different numbers of each cell group, and tools report more
+# interactions when they have more cells, so each group is cut
+# down to the same number of cells in both conditions.
 #
-# A marrow at diagnosis is full of blasts and a marrow during
-# treatment is not, so the two conditions hold very different
-# numbers of each cell group. Tools report more interactions
-# when they have more cells, so each group is cut down to the
-# same number of cells in both conditions.
-#
-# The download is kept, so the script can be stopped and
-# started again.
+# Everything that is read is kept in one object, so the script
+# can be stopped and started again without reading the sample
+# files twice.
 #
 # Output:
-# One Seurat object and a cell count table saved to:
+# One object per comparison and cell count tables saved to:
 # the folder set in paper_config.R
 # ============================================================
 
@@ -34,17 +33,16 @@ library(Seurat)
 
 # dataset settings
 geo_url <- "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE116nnn/GSE116256/suppl/GSE116256_RAW.tar"
-diagnosis_label <- "D0"       # timepoint that marks the diagnosis sample
+diagnosis_label <- "D0"        # timepoint that marks the diagnosis sample
 
 # cell groups
 # van Galen marks malignant cells with a -like suffix (HSC-like, GMP-like and so on)
 malignant_pattern <- "-like$"
-pool_malignant <- TRUE        # treat the malignant subtypes as one group
 group_renaming <- c(CTL = "T") # cytotoxic T cells joined with the other T cells
-normal_groups <- c("T", "NK", "B")
-min_cells <- 50               # cells a group needs in each condition, counting all patients together
-balance_conditions <- TRUE    # use the same number of cells per group in both conditions
-pipeline_seed_for_balancing <- 123
+lymphoid_groups <- c("T", "NK", "B", "Plasma")
+min_cells <- 50                # cells a group needs in each condition, all patients together
+balance_conditions <- TRUE     # use the same number of cells per group in both conditions
+balance_seed <- 123
 
 # set folders
 data_folder <- path.expand(adult_aml_folder)
@@ -71,15 +69,16 @@ if (length(list.files(raw_folder, pattern = "\\.txt\\.gz$")) == 0) {
 sample_files <- data.frame(path = list.files(raw_folder, pattern = "\\.txt\\.gz$", full.names = TRUE), stringsAsFactors = FALSE)
 sample_files$kind <- ifelse(grepl("\\.anno\\.txt\\.gz$", sample_files$path), "anno", "expression")
 sample_files$sample <- sub("\\.(dem|anno)\\.txt\\.gz$", "", sub("^GSM[0-9]+_", "", basename(sample_files$path)))
-sample_files$patient <- sub("-.*$", "", sample_files$sample)
-sample_files$timepoint <- sub("^[^-]*-", "", sample_files$sample)
+sample_files$donor <- sub("-.*$", "", sample_files$sample)
+sample_files$timepoint <- ifelse(grepl("-", sample_files$sample), sub("^[^-]*-", "", sample_files$sample), "")
+sample_files$is_aml <- grepl("^AML", sample_files$donor)
 
-# keep AML patients only (healthy donor samples are named differently)
-sample_files <- sample_files[grepl("^AML", sample_files$patient), , drop = FALSE]
-cat("AML samples found:", length(unique(sample_files$sample)), "from", length(unique(sample_files$patient)), "patients\n")
+samples <- unique(sample_files[, c("sample", "donor", "timepoint", "is_aml")])
+cat("Samples found:", nrow(samples), "-", sum(samples$is_aml), "from AML patients and", sum(!samples$is_aml), "from healthy donors\n")
+cat("Healthy donor samples:", paste(samples$sample[!samples$is_aml], collapse = ", "), "\n")
 
 # ------------------------------------------------------------
-# Part 2: read the annotations
+# Part 2: read everything into one object
 # ------------------------------------------------------------
 
 # find the column holding the cell group in an annotation table
@@ -93,121 +92,123 @@ find_celltype_column <- function(annotation) {
   names(which.max(matches))
 }
 
-# cells of one sample, with the cell groups we use
-read_annotation <- function(sample_name) {
+# read one sample, keeping the cell group and whether the cell is malignant
+read_sample <- function(sample_name) {
   annotation_file <- sample_files$path[sample_files$sample == sample_name & sample_files$kind == "anno"]
-  if (length(annotation_file) != 1) return(NULL)
+  expression_file <- sample_files$path[sample_files$sample == sample_name & sample_files$kind == "expression"]
+  if (length(annotation_file) != 1 || length(expression_file) != 1) return(NULL)
+
   annotation <- read.delim(gzfile(annotation_file), stringsAsFactors = FALSE, check.names = FALSE)
   celltype_column <- find_celltype_column(annotation)
   cell_column <- if ("Cell" %in% colnames(annotation)) "Cell" else colnames(annotation)[1]
-
   group <- as.character(annotation[[celltype_column]])
   malignant <- grepl(malignant_pattern, group)
-  if (pool_malignant) group[malignant] <- "Malignant"
+  group <- sub(malignant_pattern, "", group)
   renamed <- group %in% names(group_renaming)
   group[renamed] <- unname(group_renaming[group[renamed]])
 
-  out <- data.frame(cell = annotation[[cell_column]], group = group, stringsAsFactors = FALSE)
-  out[malignant | out$group %in% normal_groups, , drop = FALSE]
-}
-
-annotations <- lapply(unique(sample_files$sample), read_annotation)
-names(annotations) <- unique(sample_files$sample)
-annotations <- annotations[!sapply(annotations, is.null)]
-
-# ------------------------------------------------------------
-# Part 3: choose the paired samples
-# ------------------------------------------------------------
-
-# each patient needs a diagnosis sample and one on-treatment sample
-# when there are several on-treatment samples, the one with the most cells is used
-timepoints <- unique(sample_files[, c("patient", "sample", "timepoint")])
-timepoints <- timepoints[timepoints$sample %in% names(annotations), , drop = FALSE]
-timepoints$cells <- sapply(timepoints$sample, function(s) nrow(annotations[[s]]))
-
-paired <- bind_rows(lapply(split(timepoints, timepoints$patient), function(rows) {
-  diagnosis <- rows[rows$timepoint == diagnosis_label, , drop = FALSE]
-  treated <- rows[rows$timepoint != diagnosis_label, , drop = FALSE]
-  if (nrow(diagnosis) != 1 || nrow(treated) == 0) return(NULL)
-  treated <- treated[which.max(treated$cells), ]
-  data.frame(patient = rows$patient[1], diagnosis_sample = diagnosis$sample, treated_sample = treated$sample,
-             treated_timepoint = treated$timepoint, stringsAsFactors = FALSE)
-}))
-cat("Patients with a diagnosis and an on-treatment sample:", nrow(paired), "\n")
-save_table(paired, "06_adult_aml_samples")
-
-# ------------------------------------------------------------
-# Part 4: build one object holding both conditions
-# ------------------------------------------------------------
-
-full_object_file <- file.path(data_folder, "adult_aml_all.rds")  # every cell that was read
-object_file <- file.path(data_folder, "adult_aml.rds")            # the object DONA is run on
-
-# read one sample into a Seurat object
-read_sample <- function(sample_name, condition, patient) {
-  expression_file <- sample_files$path[sample_files$sample == sample_name & sample_files$kind == "expression"]
-  annotation <- annotations[[sample_name]]
   counts <- read.delim(gzfile(expression_file), row.names = 1, stringsAsFactors = FALSE, check.names = FALSE)
-  keep <- intersect(annotation$cell, colnames(counts))
+  keep <- intersect(annotation[[cell_column]], colnames(counts))
   if (length(keep) == 0) stop("Cell names in the annotation and expression files of ", sample_name, " do not match.")
-  annotation <- annotation[match(keep, annotation$cell), , drop = FALSE]
+  index <- match(keep, annotation[[cell_column]])
 
   seurat_object <- CreateSeuratObject(counts = as.matrix(counts[, keep, drop = FALSE]), project = sample_name)
-  seurat_object$cell_group <- annotation$group
-  seurat_object$condition <- condition
-  seurat_object$patient <- patient
+  seurat_object$cell_group <- group[index]
+  seurat_object$malignant <- malignant[index]
   seurat_object$sample <- sample_name
+  seurat_object$donor <- samples$donor[samples$sample == sample_name]
+  seurat_object$timepoint <- samples$timepoint[samples$sample == sample_name]
+  seurat_object$is_aml <- samples$is_aml[samples$sample == sample_name]
   RenameCells(seurat_object, add.cell.id = sample_name)
 }
 
-if (file.exists(full_object_file)) {
+all_object_file <- file.path(data_folder, "adult_all.rds")
+if (file.exists(all_object_file)) {
   cat("Reading the object built earlier\n")
-  combined <- readRDS(full_object_file)
+  all_cells <- readRDS(all_object_file)
 } else {
-  samples <- bind_rows(data.frame(sample = paired$diagnosis_sample, condition = "Diagnosis", patient = paired$patient, stringsAsFactors = FALSE),
-                       data.frame(sample = paired$treated_sample, condition = "OnTreatment", patient = paired$patient, stringsAsFactors = FALSE))
-  objects <- lapply(seq_len(nrow(samples)), function(i) {
-    cat("Reading", samples$sample[i], "\n")
-    read_sample(samples$sample[i], samples$condition[i], samples$patient[i])
+  objects <- lapply(samples$sample, function(sample_name) {
+    cat("Reading", sample_name, "\n")
+    read_sample(sample_name)
   })
-  combined <- JoinLayers(merge(objects[[1]], objects[-1]))
-  combined <- NormalizeData(combined, verbose = FALSE)
-  saveRDS(combined, full_object_file)
+  objects <- objects[!sapply(objects, is.null)]
+  all_cells <- JoinLayers(merge(objects[[1]], objects[-1]))
+  all_cells <- NormalizeData(all_cells, verbose = FALSE)
+  saveRDS(all_cells, all_object_file)
 }
-
-# keep cell groups with enough cells in both conditions, counting all patients together
-counts <- combined@meta.data %>% count(cell_group, condition)
-kept_groups <- counts %>% group_by(cell_group) %>% summarise(n_conditions = sum(n >= min_cells), .groups = "drop") %>% filter(n_conditions == 2) %>% pull(cell_group)
-dropped <- setdiff(unique(combined$cell_group), kept_groups)
-if (length(dropped) > 0) cat("Too few cells, dropped:", paste(dropped, collapse = ", "), "\n")
-keep_cells <- colnames(combined)[combined$cell_group %in% kept_groups]
-
-# cut each group down to the same number of cells in both conditions
-if (balance_conditions) {
-  set.seed(pipeline_seed_for_balancing)
-  metadata <- combined@meta.data[keep_cells, , drop = FALSE]
-  metadata$cell <- rownames(metadata)
-  keep_cells <- unlist(lapply(split(metadata, metadata$cell_group), function(group_cells) {
-    per_condition <- split(group_cells$cell, group_cells$condition)
-    n <- min(lengths(per_condition))
-    unlist(lapply(per_condition, function(cells) sample(cells, n)))
-  }), use.names = FALSE)
-  cat("Balanced to", length(keep_cells), "cells\n")
-}
-
-combined <- subset(combined, cells = keep_cells)
-saveRDS(combined, object_file)
+cat("Cells read:", ncol(all_cells), "\n")
 
 # ------------------------------------------------------------
-# Part 5: report
+# Part 3: build one object per comparison
 # ------------------------------------------------------------
 
-cell_counts <- combined@meta.data %>% count(cell_group, condition)
-save_table(cell_counts, "06_adult_aml_cell_counts")
+# keep groups with enough cells in both conditions, then cut each
+# group down to the same number of cells in both
+finish_comparison <- function(cells, name) {
+  counts <- cells@meta.data %>% count(cell_group, condition)
+  kept_groups <- counts %>% group_by(cell_group) %>% summarise(n_conditions = sum(n >= min_cells), .groups = "drop") %>% filter(n_conditions == 2) %>% pull(cell_group)
+  dropped <- setdiff(unique(cells$cell_group), kept_groups)
+  if (length(dropped) > 0) cat("  too few cells, dropped:", paste(dropped, collapse = ", "), "\n")
+  if (length(kept_groups) < 2) {
+    cat("  not enough cell groups, skipping this comparison\n")
+    return(invisible(NULL))
+  }
+  keep_cells <- colnames(cells)[cells$cell_group %in% kept_groups]
 
-cat("\nObject built:", ncol(combined), "cells from", length(unique(combined$patient)), "patients\n")
-cat("\nCells per group and condition:\n")
-print(cell_counts %>% tidyr::pivot_wider(names_from = condition, values_from = n, values_fill = 0), n = 20)
-cat("\nPatients contributing to each group:\n")
-print(combined@meta.data %>% group_by(cell_group) %>% summarise(patients = n_distinct(patient), .groups = "drop"), n = 20)
+  if (balance_conditions) {
+    set.seed(balance_seed)
+    metadata <- cells@meta.data[keep_cells, , drop = FALSE]
+    metadata$cell <- rownames(metadata)
+    keep_cells <- unlist(lapply(split(metadata, metadata$cell_group), function(group_cells) {
+      per_condition <- split(group_cells$cell, group_cells$condition)
+      n <- min(lengths(per_condition))
+      unlist(lapply(per_condition, function(cells) sample(cells, n)))
+    }), use.names = FALSE)
+  }
+
+  cells <- subset(cells, cells = keep_cells)
+  saveRDS(cells, file.path(data_folder, paste0("adult_", name, ".rds")))
+  cell_counts <- cells@meta.data %>% count(cell_group, condition)
+  save_table(cell_counts, paste0("06_adult_", name, "_cell_counts"))
+  cat("  ", ncol(cells), "cells,", length(kept_groups), "cell groups, from", length(unique(cells$donor)), "donors\n")
+  print(cell_counts %>% tidyr::pivot_wider(names_from = condition, values_from = n, values_fill = 0), n = 30)
+  invisible(cells)
+}
+
+# comparison 1: healthy donor marrow against AML at diagnosis
+# in the AML samples the leukaemic cells are used for the myeloid groups, so
+# that normal and leukaemic cells of the same hierarchy position are compared.
+# lymphocytes are not leukaemic in AML and are used as they are.
+cat("\nhealthy: healthy donors against AML at diagnosis\n")
+healthy_cells <- colnames(all_cells)[!all_cells$is_aml]
+aml_diagnosis <- colnames(all_cells)[all_cells$is_aml & all_cells$timepoint == diagnosis_label &
+                                       (all_cells$malignant | all_cells$cell_group %in% lymphoid_groups)]
+healthy_comparison <- subset(all_cells, cells = c(healthy_cells, aml_diagnosis))
+healthy_comparison$condition <- ifelse(healthy_comparison$is_aml, "AML", "Healthy")
+finish_comparison(healthy_comparison, "healthy")
+rm(healthy_comparison); invisible(gc())
+
+# comparison 2: diagnosis against on-treatment, for patients with both
+# the malignant subtypes are pooled here because a marrow during treatment
+# holds too few blasts to split them
+cat("\ntreatment: diagnosis against on-treatment\n")
+aml_samples <- samples[samples$is_aml, , drop = FALSE]
+paired <- bind_rows(lapply(split(aml_samples, aml_samples$donor), function(rows) {
+  diagnosis <- rows$sample[rows$timepoint == diagnosis_label]
+  treated <- rows$sample[rows$timepoint != diagnosis_label]
+  if (length(diagnosis) != 1 || length(treated) == 0) return(NULL)
+  cell_counts <- sapply(treated, function(s) sum(all_cells$sample == s))
+  data.frame(donor = rows$donor[1], diagnosis_sample = diagnosis, treated_sample = treated[which.max(cell_counts)], stringsAsFactors = FALSE)
+}))
+cat("  patients with both samples:", nrow(paired), "\n")
+save_table(paired, "06_adult_treatment_samples")
+
+treatment_cells <- colnames(all_cells)[all_cells$sample %in% c(paired$diagnosis_sample, paired$treated_sample) &
+                                         (all_cells$malignant | all_cells$cell_group %in% lymphoid_groups)]
+treatment_comparison <- subset(all_cells, cells = treatment_cells)
+treatment_comparison$condition <- ifelse(treatment_comparison$sample %in% paired$diagnosis_sample, "Diagnosis", "OnTreatment")
+# the malignant subtypes become one group
+treatment_comparison$cell_group <- ifelse(treatment_comparison$malignant, "Malignant", treatment_comparison$cell_group)
+finish_comparison(treatment_comparison, "treatment")
+
 cat("\nIf this looks right, run 07_adult_aml_run.R\n")

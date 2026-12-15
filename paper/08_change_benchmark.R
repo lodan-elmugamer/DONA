@@ -31,7 +31,10 @@ datasets <- list(
   "Paediatric AML" = list(results = paml_results, seurat = paml_file,
                           celltype_column = "analysis_group_fixed", condition_column = "condition",
                           conditions = c("Diagnosis", "Relapse")),
-  "Adult AML" = list(results = file.path(adult_aml_folder, "results"), seurat = file.path(adult_aml_folder, "adult_aml.rds"),
+  "Adult AML, healthy vs AML" = list(results = file.path(adult_aml_folder, "results_healthy"), seurat = file.path(adult_aml_folder, "adult_healthy.rds"),
+                     celltype_column = "cell_group", condition_column = "condition",
+                     conditions = c("Healthy", "AML")),
+  "Adult AML, on treatment" = list(results = file.path(adult_aml_folder, "results_treatment"), seurat = file.path(adult_aml_folder, "adult_treatment.rds"),
                      celltype_column = "cell_group", condition_column = "condition",
                      conditions = c("Diagnosis", "OnTreatment"))
 )
