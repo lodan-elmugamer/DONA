@@ -33,5 +33,13 @@ Rscript 06_adult_aml_prepare.R
 caffeinate -i Rscript 07_adult_aml_patients.R
 ```
 
+`08_cross_patient_reproducibility.R` is the method benchmark. It reuses the
+patient runs from 05 and 07 and asks whether the DONA consensus finds the same
+interactions in different patients more often than any single tool does.
+
+```r
+source("08_cross_patient_reproducibility.R")
+```
+
 Outputs (CSV tables, PNG and PDF figures) are written to the `paper_output`
 folder set in `paper_config.R`.
