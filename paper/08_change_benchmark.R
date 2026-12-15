@@ -81,13 +81,31 @@ get_log2fc <- function(means, gene_key, cell_group, conditions) {
 }
 
 # do changes with more agreeing tools show bigger expression changes?
+#
+# "effect" is the change in the direction the call expects: a ligand that
+# appears should go up, a ligand that disappears should go down. Without this
+# the two categories cancel each other out.
+#
+# Both tests are reported because the relationship is not always a straight
+# line: a Spearman correlation across all levels can be flat even when the
+# changes agreed by 3 or more tools are clearly bigger, so the levels are
+# also compared directly.
 trend_test <- function(data, dataset, category, gene_label) {
   if (nrow(data) < 10 || length(unique(data$n_tools)) < 2) return(NULL)
-  test <- suppressWarnings(cor.test(data$n_tools, data$log2fc, method = "spearman"))
-  data.frame(dataset = dataset, change_category = category, gene = gene_label, unique_pairs = nrow(data),
-             spearman_rho = unname(test$estimate), p_value = test$p.value,
-             median_1_tool = median(data$log2fc[data$n_tools == 1]),
-             median_3plus_tools = median(data$log2fc[data$n_tools >= 3]), stringsAsFactors = FALSE)
+  data$effect <- if (category == "Appears") data$log2fc else -data$log2fc
+  spearman <- suppressWarnings(cor.test(data$n_tools, data$effect, method = "spearman"))
+  one_tool <- data$effect[data$n_tools == 1]
+  two_tools <- data$effect[data$n_tools == 2]
+  many_tools <- data$effect[data$n_tools >= 3]
+  enough <- length(one_tool) >= 5 && length(many_tools) >= 5
+  data.frame(dataset = dataset, change_category = category, gene = gene_label,
+             pairs_1_tool = length(one_tool), pairs_2_tools = length(two_tools), pairs_3plus_tools = length(many_tools),
+             median_1_tool = median(one_tool),
+             median_2_tools = if (length(two_tools) > 0) median(two_tools) else NA_real_,
+             median_3plus_tools = if (length(many_tools) > 0) median(many_tools) else NA_real_,
+             spearman_rho = unname(spearman$estimate), spearman_p = spearman$p.value,
+             wilcoxon_p_3plus_vs_1 = if (enough) suppressWarnings(wilcox.test(many_tools, one_tool, exact = FALSE)$p.value) else NA_real_,
+             stringsAsFactors = FALSE)
 }
 
 expression_results <- bind_rows(lapply(names(datasets), function(name) {
@@ -115,7 +133,10 @@ expression_results <- bind_rows(lapply(names(datasets), function(name) {
 }))
 save_table(expression_results, "08_change_expression_tests")
 cat("\nDo changes that more tools agree on show bigger expression changes?\n")
-print(expression_results, row.names = FALSE)
+cat("(medians are in the direction the call expects, so higher is better for both categories)\n")
+print(expression_results %>% select(dataset, change_category, gene, pairs_1_tool, pairs_3plus_tools, median_1_tool, median_2_tools, median_3plus_tools, wilcoxon_p_3plus_vs_1), row.names = FALSE)
+cat("\nSpearman across all levels:\n")
+print(expression_results %>% select(dataset, change_category, gene, spearman_rho, spearman_p), row.names = FALSE)
 
 # ------------------------------------------------------------
 # Part 3: what gene-level matching adds in each dataset
@@ -147,5 +168,10 @@ if (nrow(matching) > 0) {
 counts_plot <- ggplot(change_counts %>% mutate(method = factor(method, levels = unique(method))), aes(x = method, y = n, fill = change_category)) + geom_col(position = position_dodge(width = 0.8), width = 0.75) + facet_wrap(~dataset, scales = "free_x") + scale_y_log10() + scale_fill_manual(values = change_colours) + theme_classic() + theme(axis.text.x = element_text(angle = 35, hjust = 1)) + labs(title = "Condition changes called by single tools and by consensus", x = NULL, y = "Interactions (log scale)", fill = NULL)
 save_plot(counts_plot, "08_change_counts", width = 4 + 3 * length(datasets), height = 5)
 
-trend_plot <- ggplot(expression_results, aes(x = gene, y = spearman_rho, fill = change_category)) + geom_hline(yintercept = 0, linetype = "dashed", colour = "grey50") + geom_col(position = position_dodge(width = 0.8), width = 0.7) + facet_wrap(~dataset) + scale_fill_manual(values = change_colours) + theme_classic() + labs(title = "More agreeing tools, bigger real expression change", subtitle = "Spearman correlation between the number of agreeing tools and the gene's fold change", x = NULL, y = "Spearman rho", fill = NULL)
-save_plot(trend_plot, "08_change_expression_trend", width = 4 + 3 * length(datasets), height = 4.5)
+plot_data <- expression_results %>% select(dataset, change_category, gene, median_1_tool, median_2_tools, median_3plus_tools) %>% tidyr::pivot_longer(starts_with("median_"), names_to = "support", values_to = "median_effect") %>% mutate(support = factor(sub("^median_", "", support), levels = c("1_tool", "2_tools", "3plus_tools"), labels = c("1 tool", "2 tools", "3+ tools")))
+
+trend_plot <- ggplot(plot_data, aes(x = support, y = median_effect, fill = change_category)) + geom_col(position = position_dodge(width = 0.8), width = 0.7) + facet_grid(gene ~ dataset) + scale_fill_manual(values = change_colours) + theme_classic() + labs(title = "Do changes more tools agree on move further in the expected direction?", subtitle = "Median log2 fold change, flipped for disappearing interactions so higher is better", x = "Tools that agree", y = "Median effect", fill = NULL)
+save_plot(trend_plot, "08_change_expression_trend", width = 4 + 3 * length(datasets), height = 5.5)
+
+old_trend_plot <- ggplot(expression_results, aes(x = gene, y = spearman_rho, fill = change_category)) + geom_hline(yintercept = 0, linetype = "dashed", colour = "grey50") + geom_col(position = position_dodge(width = 0.8), width = 0.7) + facet_wrap(~dataset) + scale_fill_manual(values = change_colours) + theme_classic() + labs(title = "More agreeing tools, bigger real expression change", subtitle = "Spearman correlation between the number of agreeing tools and the gene's fold change", x = NULL, y = "Spearman rho", fill = NULL)
+save_plot(old_trend_plot, "08_change_expression_spearman", width = 4 + 3 * length(datasets), height = 4.5)
