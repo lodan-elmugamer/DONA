@@ -48,6 +48,7 @@ top_n_selected <- 2       # interactions selected per tool and change category
 top_per_method <- 3       # expression-supported candidates kept per tool in the final table
 min_tools <- 2            # tools that must report an interaction for it to count as an overlap
 min_standalone_tools <- 2 # standalone tools (not LIANA) needed for an overlap to be eligible
+min_tools_changes <- 3    # tools that must agree on a condition change (see NEWS for why 3)
 top_n_overlaps <- 15      # overlaps per condition kept in the top overlap table
 top_n_plot <- 20          # interactions shown in the ranking plots
 

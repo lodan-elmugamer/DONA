@@ -60,9 +60,9 @@ write.csv(all_tools_long, file.path(results_folder, "comparison/all_tools_ranked
 
 # changes between the two conditions that several tools agree on
 if (n_conditions == 2) {
-  consensus_changes <- dona_consensus_changes(all_tools_classified, min_tools = min_tools)
+  consensus_changes <- dona_consensus_changes(all_tools_classified, min_tools = min_tools_changes)
   write.csv(consensus_changes, file.path(results_folder, "comparison/consensus_condition_changes.csv"), row.names = FALSE)
-  cat("\nCondition changes supported by at least", min_tools, "tools:\n")
+  cat("\nCondition changes supported by at least", min_tools_changes, "tools:\n")
   print(table(consensus_changes$change_category, consensus_changes$n_tools))
 }
 

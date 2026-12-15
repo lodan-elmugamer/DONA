@@ -235,15 +235,23 @@ dona_matching_report <- function(x, min_tools = 2, aggregate_methods = "LIANA", 
 #' (`Appears`, `Disappears` or `Present_in_both`). Interactions are matched on
 #' ligand and receptor keys, so complexes match across tools.
 #'
+#' The default asks for three tools rather than two. Across two datasets,
+#' changes called by two tools were no better supported by the measured
+#' expression change than changes called by a single tool, while changes
+#' called by three or more were clearly better supported. Two of the four
+#' tools share scoring methods, so agreement between two of them is often
+#' not independent evidence.
+#'
 #' @param x Output of [dona_classify_changes()]. Needs `method`, `source`,
 #'   `target`, `ligand_key`, `receptor_key` and `change_category`.
-#' @param min_tools Minimum number of tools that must agree.
+#' @param min_tools Minimum number of tools that must agree. Use 2 for the
+#'   wider, noisier list.
 #' @param categories Change categories to keep.
 #'
 #' @return A data frame with one row per interaction and category, with
 #'   `n_tools`, `methods` and `mean_ranking_value`, sorted by agreement.
 #' @export
-dona_consensus_changes <- function(x, min_tools = 2, categories = c("Appears", "Disappears")) {
+dona_consensus_changes <- function(x, min_tools = 3, categories = c("Appears", "Disappears")) {
   needed <- c("method", "source", "target", "ligand_key", "receptor_key", "change_category")
   missing <- setdiff(needed, colnames(x))
   if (length(missing) > 0) stop("Missing column(s): ", paste(missing, collapse = ", "))

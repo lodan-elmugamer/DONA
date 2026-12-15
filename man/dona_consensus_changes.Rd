@@ -6,7 +6,7 @@
 \usage{
 dona_consensus_changes(
   x,
-  min_tools = 2,
+  min_tools = 3,
   categories = c("Appears", "Disappears")
 )
 }
@@ -14,7 +14,8 @@ dona_consensus_changes(
 \item{x}{Output of \code{\link[=dona_classify_changes]{dona_classify_changes()}}. Needs \code{method}, \code{source},
 \code{target}, \code{ligand_key}, \code{receptor_key} and \code{change_category}.}
 
-\item{min_tools}{Minimum number of tools that must agree.}
+\item{min_tools}{Minimum number of tools that must agree. Use 2 for the
+wider, noisier list.}
 
 \item{categories}{Change categories to keep.}
 }
@@ -27,4 +28,12 @@ Takes the per-tool change calls from \code{\link[=dona_classify_changes]{dona_cl
 for each interaction, how many tools put it in the same change category
 (\code{Appears}, \code{Disappears} or \code{Present_in_both}). Interactions are matched on
 ligand and receptor keys, so complexes match across tools.
+}
+\details{
+The default asks for three tools rather than two. Across two datasets,
+changes called by two tools were no better supported by the measured
+expression change than changes called by a single tool, while changes
+called by three or more were clearly better supported. Two of the four
+tools share scoring methods, so agreement between two of them is often
+not independent evidence.
 }

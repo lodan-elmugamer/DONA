@@ -66,6 +66,30 @@ cat("\nChanges called, per dataset:\n")
 print(change_counts %>% tidyr::pivot_wider(names_from = change_category, values_from = n, values_fill = 0), n = 50)
 
 # ------------------------------------------------------------
+# Part 1b: which tools make up each level of agreement?
+# ------------------------------------------------------------
+
+# LIANA re-implements scoring from CellPhoneDB and SingleCellSignalR, so two
+# tools agreeing is not always two independent pieces of evidence. This counts
+# which combinations actually make up the two-tool and three-tool levels.
+combinations <- bind_rows(lapply(names(datasets), function(name) {
+  all_changes[[name]]$changes %>% filter(n_tools >= 2) %>% count(n_tools, methods) %>% mutate(dataset = name)
+})) %>% arrange(dataset, n_tools, desc(n))
+save_table(combinations, "08_method_combinations")
+
+cat("\nMost common combinations at each level of agreement:\n")
+print(combinations %>% group_by(dataset, n_tools) %>% slice_max(n, n = 3, with_ties = FALSE) %>% ungroup() %>% select(dataset, n_tools, methods, n), n = 40)
+
+# how often the two-tool level is just LIANA with one of the tools it re-implements
+two_tool_share <- combinations %>% filter(n_tools == 2) %>% group_by(dataset) %>%
+  summarise(two_tool_changes = sum(n),
+            with_liana = sum(n[grepl("LIANA", methods)]),
+            liana_percent = round(100 * sum(n[grepl("LIANA", methods)]) / sum(n), 1), .groups = "drop")
+save_table(two_tool_share, "08_two_tool_composition")
+cat("\nHow much of the two-tool level involves LIANA:\n")
+print(two_tool_share, row.names = FALSE)
+
+# ------------------------------------------------------------
 # Part 2: are the agreed changes backed by expression?
 # ------------------------------------------------------------
 
