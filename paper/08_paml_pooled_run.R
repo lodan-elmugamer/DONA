@@ -6,8 +6,10 @@
 # diagnosis against relapse. Script 05 runs the same patients
 # one at a time instead.
 #
-# The cohort is large, so each cell group is cut down to the
-# same number of cells in both conditions and capped.
+# It builds the pooled object from the per-patient objects that
+# script 05 saved, because the full cohort does not fit in
+# memory. Each cell group is cut down to the same number of
+# cells in both conditions and capped.
 #
 # Output:
 # A DONA results folder inside the pAML folder set in
@@ -20,7 +22,6 @@ library(Seurat)
 
 # dataset settings
 celltype_column <- "analysis_group_fixed"
-sample_column <- "Patient_Sample"
 conditions <- c("Diagnosis", "Relapse")
 malignant_groups <- c("Malignant_HSC", "Malignant_Progenitor")
 normal_groups <- c("Normal_CD4_Naive", "Normal_CD8_Memory", "Normal_NK_fixed", "Normal_B_Cell")
@@ -33,30 +34,44 @@ object_file <- file.path(data_folder, "paml_pooled.rds")
 project_folder <- file.path(data_folder, "analysis")
 results_folder <- path.expand(paml_results)
 
+patient_files <- Sys.glob(file.path(paper_output, "paml_patient_runs", "*", "patient.rds"))
+if (length(patient_files) == 0 && !file.exists(object_file)) stop("No per-patient objects found. Run 05_paml_patients.R first.")
+
 # build the pooled object
 if (file.exists(object_file)) {
   cat("Reading the object built earlier\n")
   pooled <- readRDS(object_file)
 } else {
-  cat("Reading", paml_file, "\n")
-  seurat_object <- readRDS(path.expand(paml_file))
-  seurat_object$condition <- sub(".*_", "", seurat_object@meta.data[[sample_column]])
-
-  keep_cells <- colnames(seurat_object)[seurat_object@meta.data[[celltype_column]] %in% c(malignant_groups, normal_groups) &
-                                          seurat_object$condition %in% conditions]
-  metadata <- seurat_object@meta.data[keep_cells, , drop = FALSE]
-  metadata$cell <- rownames(metadata)
+  # first pass: read the cell groups and conditions of every patient, one at a time
+  cat("Reading the cells of", length(patient_files), "patients\n")
+  cells <- bind_rows(lapply(patient_files, function(file) {
+    patient_object <- readRDS(file)
+    out <- data.frame(cell = colnames(patient_object),
+                      group = patient_object@meta.data[[celltype_column]],
+                      condition = patient_object$condition,
+                      file = file, stringsAsFactors = FALSE)
+    rm(patient_object); invisible(gc())
+    out[out$group %in% c(malignant_groups, normal_groups) & out$condition %in% conditions, , drop = FALSE]
+  }))
 
   # same number of cells per group in both conditions, up to the cap
   set.seed(balance_seed)
-  keep_cells <- unlist(lapply(split(metadata, metadata[[celltype_column]]), function(group_cells) {
+  keep <- unlist(lapply(split(cells, cells$group), function(group_cells) {
     per_condition <- split(group_cells$cell, group_cells$condition)
+    if (length(per_condition) < 2) return(NULL)
     n <- min(min(lengths(per_condition)), max_cells)
-    unlist(lapply(per_condition, function(cells) sample(cells, n)))
+    unlist(lapply(per_condition, function(x) sample(x, n)))
   }), use.names = FALSE)
+  cells <- cells[cells$cell %in% keep, , drop = FALSE]
 
-  pooled <- subset(seurat_object, cells = keep_cells)
-  rm(seurat_object); invisible(gc())
+  # second pass: read each patient again and keep only the chosen cells
+  cat("Keeping", nrow(cells), "cells\n")
+  objects <- lapply(unique(cells$file), function(file) {
+    patient_object <- readRDS(file)
+    subset(patient_object, cells = cells$cell[cells$file == file])
+  })
+  pooled <- JoinLayers(merge(objects[[1]], objects[-1]))
+  rm(objects); invisible(gc())
   saveRDS(pooled, object_file)
 }
 
@@ -64,7 +79,7 @@ cell_counts <- pooled@meta.data %>% count(group = .data[[celltype_column]], cond
 save_table(cell_counts, "08_paml_pooled_cell_counts")
 cat("\nCells per group and condition:\n")
 print(cell_counts %>% tidyr::pivot_wider(names_from = condition, values_from = n, values_fill = 0), n = 20)
-cat("\nTotal:", ncol(pooled), "cells from", length(unique(pooled@meta.data[[sample_column]])), "samples\n")
+cat("\nTotal:", ncol(pooled), "cells from", length(unique(pooled$patient)), "patients\n")
 
 # turn an R vector into text for config.R
 as_config_text <- function(x) paste0("c(", paste0('"', x, '"', collapse = ", "), ")")
