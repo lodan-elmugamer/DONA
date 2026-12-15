@@ -3,13 +3,20 @@
 #
 # Purpose:
 # This script downloads the adult AML dataset (van Galen et al.
-# 2019, GSE116256) and builds one Seurat object per patient who
-# has both a diagnosis sample (D0) and an on-treatment sample.
+# 2019, GSE116256) and builds one Seurat object per patient from
+# their diagnosis sample.
+#
+# These patients are a second cohort for the reproducibility
+# benchmark in 08, which compares one patient with another, so
+# only the diagnosis sample is needed. Pairing diagnosis with an
+# on-treatment sample was tried first and left only 3 usable
+# patients, because a marrow after induction chemotherapy holds
+# very few blasts.
 #
 # The samples are small and hold few healthy lymphocytes, so the
 # malignant subtypes are pooled into one group and the two T
-# cell groups are joined. Without this most patients have too
-# few cells to compare.
+# cell groups are joined. Every patient is cut down to the same
+# cell groups so that patients can be compared.
 #
 # The data comes as one expression file and one annotation file
 # per sample, so the script also reports which columns and cell
@@ -38,7 +45,8 @@ malignant_pattern <- "-like$"
 pool_malignant <- TRUE        # treat the malignant subtypes as one group
 group_renaming <- c(CTL = "T") # cytotoxic T cells joined with the other T cells
 normal_groups <- c("T", "NK", "B")
-min_cells <- 10               # a cell group needs this many cells in both samples of a patient
+core_groups <- c("Malignant", "T", "NK") # every patient is cut down to these groups
+min_cells <- 10               # a patient needs this many cells in every core group
 
 # set folders
 data_folder <- path.expand(adult_aml_folder)
@@ -115,44 +123,35 @@ names(annotations) <- unique(sample_files$sample)
 annotations <- annotations[!sapply(annotations, is.null)]
 
 # ------------------------------------------------------------
-# Part 3: choose the paired samples
+# Part 3: choose the diagnosis sample of every patient
 # ------------------------------------------------------------
 
-# each patient needs a diagnosis sample and one on-treatment sample
-# when there are several on-treatment samples, the one with the most cells is used
-timepoints <- unique(sample_files[, c("patient", "sample", "timepoint")])
-timepoints <- timepoints[timepoints$sample %in% names(annotations), , drop = FALSE]
-timepoints$cells <- sapply(timepoints$sample, function(s) nrow(annotations[[s]]))
+samples <- unique(sample_files[, c("patient", "sample", "timepoint")])
+samples <- samples[samples$timepoint == diagnosis_label & samples$sample %in% names(annotations), , drop = FALSE]
+cat("Patients with a diagnosis sample:", nrow(samples), "\n")
 
-paired <- bind_rows(lapply(split(timepoints, timepoints$patient), function(rows) {
-  diagnosis <- rows[rows$timepoint == diagnosis_label, , drop = FALSE]
-  treated <- rows[rows$timepoint != diagnosis_label, , drop = FALSE]
-  if (nrow(diagnosis) != 1 || nrow(treated) == 0) return(NULL)
-  treated <- treated[which.max(treated$cells), ]
-  data.frame(patient = rows$patient[1], diagnosis_sample = diagnosis$sample, treated_sample = treated$sample,
-             treated_timepoint = treated$timepoint, stringsAsFactors = FALSE)
-}))
-cat("Patients with a diagnosis and an on-treatment sample:", nrow(paired), "\n")
-save_table(paired, "06_adult_aml_samples")
-
-# cell counts of every paired patient, including the ones that end up too small
-all_counts <- bind_rows(lapply(seq_len(nrow(paired)), function(i) {
-  bind_rows(lapply(c(Diagnosis = "diagnosis_sample", OnTreatment = "treated_sample"), function(column) {
-    counts <- annotations[[paired[[column]][i]]] %>% count(group)
-    counts$condition <- if (column == "diagnosis_sample") "Diagnosis" else "OnTreatment"
-    counts
-  })) %>% mutate(patient = paired$patient[i])
+# cell counts of every patient, including the ones that end up too small
+all_counts <- bind_rows(lapply(seq_len(nrow(samples)), function(i) {
+  annotations[[samples$sample[i]]] %>% count(group) %>% mutate(patient = samples$patient[i])
 }))
 save_table(all_counts, "06_adult_aml_all_cell_counts")
 
-# groups with enough cells in both samples of a patient
-kept <- all_counts %>% group_by(patient, group) %>% summarise(n_conditions = sum(n >= min_cells), .groups = "drop") %>% filter(n_conditions == 2)
-usable <- sapply(paired$patient, function(p) {
-  groups <- kept$group[kept$patient == p]
-  any(is_malignant_group(groups)) && any(groups %in% normal_groups)
-})
-if (any(!usable)) cat("Too few cells, skipped:", paste(paired$patient[!usable], collapse = ", "), "\n")
-paired <- paired[usable, , drop = FALSE]
+# how many patients a given set of cell groups would leave
+patients_with_groups <- function(groups) {
+  enough <- all_counts %>% filter(group %in% groups, n >= min_cells) %>% count(patient)
+  enough$patient[enough$n == length(groups)]
+}
+cat("\nPatients left by different cell group sets:\n")
+for (groups in list(c("Malignant", "T"), c("Malignant", "T", "NK"), c("Malignant", "T", "NK", "B"))) {
+  cat("  ", paste(groups, collapse = " + "), ":", length(patients_with_groups(groups)), "patients\n")
+}
+
+usable_patients <- patients_with_groups(core_groups)
+cat("\nUsing", paste(core_groups, collapse = " + "), "-", length(usable_patients), "patients\n")
+skipped <- setdiff(samples$patient, usable_patients)
+if (length(skipped) > 0) cat("Too few cells, skipped:", paste(skipped, collapse = ", "), "\n")
+samples <- samples[samples$patient %in% usable_patients, , drop = FALSE]
+save_table(samples, "06_adult_aml_samples")
 
 # ------------------------------------------------------------
 # Part 4: build one object per patient
@@ -160,8 +159,8 @@ paired <- paired[usable, , drop = FALSE]
 
 patient_file <- function(patient) file.path(patients_folder, paste0(patient, ".rds"))
 
-# read one sample into a Seurat object, keeping the given cell groups
-read_sample <- function(sample_name, condition, groups) {
+# read one sample into a Seurat object, keeping the core cell groups
+read_sample <- function(sample_name, groups) {
   expression_file <- sample_files$path[sample_files$sample == sample_name & sample_files$kind == "expression"]
   annotation <- annotations[[sample_name]]
   annotation <- annotation[annotation$group %in% groups, , drop = FALSE]
@@ -172,31 +171,26 @@ read_sample <- function(sample_name, condition, groups) {
 
   seurat_object <- CreateSeuratObject(counts = as.matrix(counts[, keep, drop = FALSE]), project = sample_name)
   seurat_object$cell_group <- annotation$group
-  seurat_object$condition <- condition
   seurat_object$sample <- sample_name
-  seurat_object <- NormalizeData(seurat_object, verbose = FALSE)
-  RenameCells(seurat_object, add.cell.id = sample_name)
+  NormalizeData(seurat_object, verbose = FALSE)
 }
 
-for (i in seq_len(nrow(paired))) {
-  patient <- paired$patient[i]
+for (i in seq_len(nrow(samples))) {
+  patient <- samples$patient[i]
   if (file.exists(patient_file(patient))) {
     cat("Already built:", patient, "\n")
     next
   }
-  groups <- kept$group[kept$patient == patient]
-  diagnosis <- read_sample(paired$diagnosis_sample[i], "Diagnosis", groups)
-  treated <- read_sample(paired$treated_sample[i], "OnTreatment", groups)
-  combined <- JoinLayers(merge(diagnosis, treated))
-  saveRDS(combined, patient_file(patient))
-  cat("Built", patient, ":", ncol(combined), "cells,", length(groups), "cell groups\n")
+  seurat_object <- read_sample(samples$sample[i], core_groups)
+  saveRDS(seurat_object, patient_file(patient))
+  cat("Built", patient, ":", ncol(seurat_object), "cells\n")
 }
 
 # ------------------------------------------------------------
 # Part 5: report
 # ------------------------------------------------------------
 
-cell_counts <- all_counts %>% semi_join(kept, by = c("patient", "group")) %>% filter(patient %in% paired$patient)
+cell_counts <- all_counts %>% filter(patient %in% samples$patient, group %in% core_groups)
 if (nrow(cell_counts) == 0) stop("No patient objects were built. Check the report above.")
 save_table(cell_counts, "06_adult_aml_cell_counts")
 

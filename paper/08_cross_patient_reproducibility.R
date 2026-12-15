@@ -56,7 +56,8 @@ patient_lists <- bind_rows(lapply(names(cohorts), function(cohort) {
     ranked_file <- file.path(run_folder, "results", "comparison", "all_tools_ranked_interactions_long.csv")
     if (!file.exists(ranked_file)) return(NULL)
     ranked <- read.csv(ranked_file, stringsAsFactors = FALSE, check.names = FALSE)
-    if ("condition" %in% colnames(ranked)) ranked <- ranked[ranked$condition == baseline_condition, , drop = FALSE]
+    # two-condition runs are cut down to the baseline, single-condition runs are used as they are
+    if ("condition" %in% colnames(ranked) && baseline_condition %in% ranked$condition) ranked <- ranked[ranked$condition == baseline_condition, , drop = FALSE]
     if (nrow(ranked) == 0) return(NULL)
     methods <- sort(unique(ranked$method))
     bind_rows(lapply(c(methods, "DONA consensus"), function(method_name) {

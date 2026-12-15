@@ -3,13 +3,12 @@
 #
 # Purpose:
 # This script runs DONA on each adult AML patient prepared by
-# 06_adult_aml_prepare.R, comparing diagnosis with the
-# on-treatment sample.
+# 06_adult_aml_prepare.R.
 #
-# The runs are a second, independent cohort for the method
-# benchmarks in 08_cross_patient_reproducibility.R. This script
-# only produces the runs and checks whether condition changes
-# are consistent across patients.
+# Each patient is a single diagnosis sample, so there are no
+# conditions to compare here. The runs are a second, independent
+# cohort for the method benchmark in
+# 08_cross_patient_reproducibility.R.
 #
 # Patients that already finished are skipped, so the script can
 # be stopped and started again. A patient that fails is logged
@@ -29,9 +28,7 @@ source("paper_config.R")
 
 # dataset settings
 celltype_column <- "cell_group"
-conditions <- c("Diagnosis", "OnTreatment")
 malignant_pattern <- "-like$|^Malignant$"  # pooled or per-subtype, as built by 06
-normal_groups <- c("T", "NK", "B")
 
 # set folders
 patients_folder <- file.path(path.expand(adult_aml_folder), "patients")
@@ -47,7 +44,8 @@ cat("Patients to run:", length(patients), "\n")
 # Part 1: run DONA on each patient
 # ------------------------------------------------------------
 
-finished_file <- function(patient) file.path(runs_folder, patient, "results", "comparison", "consensus_condition_changes.csv")
+# this file is written whether a run has one condition or two
+finished_file <- function(patient) file.path(runs_folder, patient, "results", "comparison", "all_tools_ranked_interactions_long.csv")
 patient_file <- function(patient) file.path(patients_folder, paste0(patient, ".rds"))
 
 # turn an R vector into text for config.R
@@ -71,10 +69,9 @@ for (patient in patients) {
   config <- sub("^seurat_file <- .*", paste0('seurat_file <- "', patient_file(patient), '"'), config)
   config <- sub("^results_folder <- .*", paste0('results_folder <- "', patient_results, '"'), config)
   config <- sub("^celltype_column <- .*", paste0('celltype_column <- "', celltype_column, '"'), config)
-  config <- sub("^condition_column <- .*", 'condition_column <- "condition"', config)
-  config <- sub("^condition_names <- .*", paste0("condition_names <- ", as_config_text(conditions)), config)
+  config <- sub("^condition_column <- .*", "condition_column <- NULL", config)
   config <- sub("^focus_senders <- .*", paste0("focus_senders <- ", as_config_text(grep(malignant_pattern, patient_groups, value = TRUE))), config)
-  config <- sub("^focus_receivers <- .*", paste0("focus_receivers <- ", as_config_text(intersect(normal_groups, patient_groups))), config)
+  config <- sub("^focus_receivers <- .*", paste0("focus_receivers <- ", as_config_text(grep(malignant_pattern, patient_groups, value = TRUE, invert = TRUE))), config)
   writeLines(config, config_file)
 
   # run, and log the error instead of stopping if a patient fails
@@ -92,36 +89,19 @@ for (patient in patients) {
 }
 
 # ------------------------------------------------------------
-# Part 2: changes between diagnosis and treatment
+# Part 2: short summary of the runs
 # ------------------------------------------------------------
 
 finished_patients <- patients[file.exists(finished_file(patients))]
 cat("\nFinished patients:", length(finished_patients), "of", length(patients), "\n")
 
-all_changes <- bind_rows(lapply(finished_patients, function(patient) {
-  changes <- read.csv(finished_file(patient), stringsAsFactors = FALSE)
-  if (nrow(changes) == 0) return(NULL)
-  changes %>% mutate(patient = patient)
+run_summary <- bind_rows(lapply(finished_patients, function(patient) {
+  ranked <- read.csv(finished_file(patient), stringsAsFactors = FALSE)
+  overlaps_file <- file.path(runs_folder, patient, "results", "comparison", "overlaps", "all_multi_tool_overlaps.csv")
+  overlaps <- if (file.exists(overlaps_file)) read.csv(overlaps_file, stringsAsFactors = FALSE) else data.frame(eligible = logical())
+  data.frame(patient = patient, interactions = nrow(ranked), tools = length(unique(ranked$method)),
+             consensus_interactions = sum(overlaps$eligible), stringsAsFactors = FALSE)
 }))
-
-if (!is.null(all_changes) && nrow(all_changes) > 0) {
-  recurring_changes <- all_changes %>%
-    group_by(change_category, ligand_key, receptor_key) %>%
-    summarise(patients = n_distinct(patient), cell_pairs = paste(unique(paste(source, "to", target)), collapse = "; "), .groups = "drop") %>%
-    arrange(desc(patients))
-  save_table(recurring_changes, "07_adult_aml_recurring_changes")
-
-  # does a change go the same way in most patients?
-  # (patients where it appears vs disappears, tested with a sign test)
-  direction <- recurring_changes %>%
-    group_by(ligand_key, receptor_key) %>%
-    summarise(appears = sum(patients[change_category == "Appears"]),
-              disappears = sum(patients[change_category == "Disappears"]), .groups = "drop") %>%
-    filter(appears + disappears >= 3) %>%
-    mutate(p_value = as.numeric(mapply(function(a, d) binom.test(a, a + d)$p.value, appears, disappears)),
-           fdr = p.adjust(p_value, method = "BH")) %>%
-    arrange(p_value)
-  save_table(direction, "07_adult_aml_change_direction")
-  cat("\nChanges that go the same way in most patients:\n")
-  print(head(direction, 10))
-}
+save_table(run_summary, "07_adult_aml_run_summary")
+print(run_summary)
+cat("\nNow run 08_cross_patient_reproducibility.R\n")
