@@ -31,10 +31,7 @@ dir.create(runs_folder, recursive = TRUE, showWarnings = FALSE)
 # load full Seurat object
 seurat_object <- readRDS(path.expand(seurat_files[[dataset]]))
 
-# ------------------------------------------------------------
-# Part 1: run DONA on each subsample
-# ------------------------------------------------------------
-
+# run DONA on each subsample
 for (fraction in fractions) {
   for (replicate in seq_len(replicates)) {
     run_name <- paste0("frac", round(100 * fraction), "_rep", replicate)
@@ -70,10 +67,7 @@ for (fraction in fractions) {
   }
 }
 
-# ------------------------------------------------------------
-# Part 2: compare each subsample with the full-data result
-# ------------------------------------------------------------
-
+# compare each subsample with the full-data result
 # one text label per interaction, e.g. "B | NK | HLA-E | KLRC1_KLRD1"
 interaction_label <- function(data) paste(data$source, data$target, data$ligand_key, data$receptor_key, sep = " | ")
 

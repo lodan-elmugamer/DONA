@@ -116,3 +116,17 @@ test_that("the matching report counts complexes missed by names", {
   rep <- dona_matching_report(make_long())
   expect_equal(rep$summary$complex_overlaps_missed_by_names, 1)
 })
+
+test_that("dona_consensus_changes asks for three tools by default", {
+  x <- data.frame(
+    method = c("CellChat", "CellPhoneDB", "LIANA", "CellChat", "LIANA"),
+    source = "A", target = "B",
+    ligand_key = c("L1", "L1", "L1", "L2", "L2"),
+    receptor_key = "R1",
+    change_category = "Appears",
+    stringsAsFactors = FALSE
+  )
+  # L1 has three tools, L2 has two
+  expect_equal(dona_consensus_changes(x)$ligand_key, "L1")
+  expect_setequal(dona_consensus_changes(x, min_tools = 2)$ligand_key, c("L1", "L2"))
+})

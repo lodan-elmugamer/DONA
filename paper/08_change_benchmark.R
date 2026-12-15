@@ -3,20 +3,12 @@
 #
 # Purpose:
 # This script repeats the test in 01_consensus_changes.R on
-# every two-condition dataset we have, to show that the result
-# is not specific to one dataset.
-#
-# For each dataset it asks:
-# 1. how many condition changes each tool calls on its own,
-#    and how many several tools agree on
-# 2. whether changes that more tools agree on are backed by
-#    bigger expression changes in the data
-# 3. how many cross-tool overlaps gene-level matching adds
-#
-# Datasets without a finished DONA run are skipped.
+# every two-condition dataset that has a finished DONA run, to
+# show that the result is not specific to one dataset. Datasets
+# without a run are skipped.
 #
 # Output:
-# Tables and figures saved to:
+# Tables and figures are saved to:
 # the folder set in paper_config.R
 # ============================================================
 
@@ -45,10 +37,7 @@ datasets <- datasets[has_run]
 if (length(datasets) == 0) stop("No finished two-condition runs found.")
 cat("Datasets included:", paste(names(datasets), collapse = ", "), "\n")
 
-# ------------------------------------------------------------
-# Part 1: changes called by each tool and by consensus
-# ------------------------------------------------------------
-
+# count the changes called by each tool and by consensus
 all_changes <- lapply(datasets, function(d) {
   classified <- read_comparison(d$results, "all_tools_classified_interactions.csv")
   list(classified = classified, changes = dona_consensus_changes(classified, min_tools = 1))
@@ -65,10 +54,27 @@ save_table(change_counts, "08_change_counts")
 cat("\nChanges called, per dataset:\n")
 print(change_counts %>% tidyr::pivot_wider(names_from = change_category, values_from = n, values_fill = 0), n = 50)
 
-# ------------------------------------------------------------
-# Part 2: are the agreed changes backed by expression?
-# ------------------------------------------------------------
+# check which tools make up each level of agreement
+# LIANA re-implements CellPhoneDB and SingleCellSignalR scoring, so two tools
+# agreeing is not always two independent pieces of evidence
+combinations <- bind_rows(lapply(names(datasets), function(name) {
+  all_changes[[name]]$changes %>% filter(n_tools >= 2) %>% count(n_tools, methods) %>% mutate(dataset = name)
+})) %>% arrange(dataset, n_tools, desc(n))
+save_table(combinations, "08_method_combinations")
 
+cat("\nMost common combinations at each level of agreement:\n")
+print(combinations %>% group_by(dataset, n_tools) %>% slice_max(n, n = 3, with_ties = FALSE) %>% ungroup() %>% select(dataset, n_tools, methods, n), n = 40)
+
+# how often the two-tool level is just LIANA with one of the tools it re-implements
+two_tool_share <- combinations %>% filter(n_tools == 2) %>% group_by(dataset) %>%
+  summarise(two_tool_changes = sum(n),
+            with_liana = sum(n[grepl("LIANA", methods)]),
+            liana_percent = round(100 * sum(n[grepl("LIANA", methods)]) / sum(n), 1), .groups = "drop")
+save_table(two_tool_share, "08_two_tool_composition")
+cat("\nHow much of the two-tool level involves LIANA:\n")
+print(two_tool_share, row.names = FALSE)
+
+# check whether the agreed changes are backed by expression
 # log2 fold change of a ligand or receptor in one cell group
 # for a complex, the subunit that changes least is used
 get_log2fc <- function(means, gene_key, cell_group, conditions) {
@@ -81,15 +87,9 @@ get_log2fc <- function(means, gene_key, cell_group, conditions) {
 }
 
 # do changes with more agreeing tools show bigger expression changes?
-#
-# "effect" is the change in the direction the call expects: a ligand that
-# appears should go up, a ligand that disappears should go down. Without this
-# the two categories cancel each other out.
-#
-# Both tests are reported because the relationship is not always a straight
-# line: a Spearman correlation across all levels can be flat even when the
-# changes agreed by 3 or more tools are clearly bigger, so the levels are
-# also compared directly.
+# "effect" is the change in the direction the call expects, so a ligand that
+# disappears is flipped, otherwise the two categories cancel out.
+# the levels are also compared directly because the trend is not a straight line
 trend_test <- function(data, dataset, category, gene_label) {
   if (nrow(data) < 10 || length(unique(data$n_tools)) < 2) return(NULL)
   data$effect <- if (category == "Appears") data$log2fc else -data$log2fc
@@ -140,10 +140,7 @@ print(expression_results %>% select(dataset, change_category, gene, pairs_1_tool
 cat("\nSpearman across all levels:\n")
 print(expression_results %>% select(dataset, change_category, gene, spearman_rho, spearman_p), row.names = FALSE)
 
-# ------------------------------------------------------------
-# Part 3: what gene-level matching adds in each dataset
-# ------------------------------------------------------------
-
+# check what gene-level matching adds in each dataset
 matching <- bind_rows(lapply(names(datasets), function(name) {
   summary_file <- file.path(path.expand(datasets[[name]]$results), "comparison", "overlaps", "matching_report_summary.csv")
   if (!file.exists(summary_file)) return(NULL)
@@ -163,10 +160,7 @@ if (nrow(matching) > 0) {
   print(matching_summary, row.names = FALSE)
 }
 
-# ------------------------------------------------------------
-# Part 4: figures
-# ------------------------------------------------------------
-
+# draw the figures
 counts_plot <- ggplot(change_counts %>% mutate(method = factor(method, levels = unique(method))), aes(x = method, y = n, fill = change_category)) + geom_col(position = position_dodge(width = 0.8), width = 0.75) + facet_wrap(~dataset, scales = "free_x") + scale_y_log10() + scale_fill_manual(values = change_colours) + theme_classic() + theme(axis.text.x = element_text(angle = 35, hjust = 1)) + labs(title = "Condition changes called by single tools and by consensus", x = NULL, y = "Interactions (log scale)", fill = NULL)
 save_plot(counts_plot, "08_change_counts", width = 4 + 3 * length(datasets), height = 5)
 

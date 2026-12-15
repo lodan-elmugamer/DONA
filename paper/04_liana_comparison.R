@@ -34,10 +34,7 @@ list_sizes <- c(25, 50, 100, 200, 400)
 classified <- read_comparison(results_folders[[dataset]], "all_tools_classified_interactions.csv")
 appears <- classified %>% filter(change_category == "Appears", !is.na(ligand_key), !is.na(receptor_key))
 
-# ------------------------------------------------------------
-# Part 1: ranked "Appears" lists for each method
-# ------------------------------------------------------------
-
+# build a ranked "Appears" list for each method
 # each tool on its own, strongest first
 tool_lists <- lapply(sort(unique(appears$method)), function(method_name) {
   appears %>% filter(method == method_name) %>% arrange(desc(ranking_value)) %>% distinct(source, target, ligand_key, receptor_key) %>% mutate(method = method_name, position = row_number())
@@ -48,10 +45,7 @@ consensus_list <- dona_consensus_changes(classified, min_tools = 1, categories =
 
 ranked_lists <- bind_rows(c(tool_lists, list(consensus_list)))
 
-# ------------------------------------------------------------
-# Part 2: add interferon genes and expression changes
-# ------------------------------------------------------------
-
+# add interferon genes and expression changes
 # load interferon response genes (MSigDB Hallmark)
 if (!requireNamespace("msigdbr", quietly = TRUE)) install.packages("msigdbr")
 hallmark <- tryCatch(msigdbr::msigdbr(species = "Homo sapiens", collection = "H"), error = function(e) msigdbr::msigdbr(species = "Homo sapiens", category = "H"))
@@ -77,10 +71,7 @@ get_log2fc <- function(gene_key, cell_group) {
 ranked_lists <- ranked_lists %>% rowwise() %>% mutate(ligand_is_isg = is_interferon_gene(ligand_key), ligand_log2fc = get_log2fc(ligand_key, source)) %>% ungroup()
 save_table(ranked_lists, "04_ranked_appears_lists")
 
-# ------------------------------------------------------------
-# Part 3: compare the top N of each method
-# ------------------------------------------------------------
-
+# compare the top N of each method
 top_n_summary <- bind_rows(lapply(list_sizes, function(n) {
   top <- ranked_lists %>% filter(position <= n)
   # interferon genes among the different ligands (each ligand counted once)

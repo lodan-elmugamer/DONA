@@ -4,6 +4,7 @@
 - New `dona_consensus_changes()` finds condition changes (appearing or disappearing interactions) that several tools agree on. With two conditions, the pipeline saves these as `consensus_condition_changes.csv`.
 - New `dona_matching_report()` compares matching on tool names with matching on genes. The pipeline saves it as `matching_report_summary.csv` and `matching_report_gained_overlaps.csv` in the overlaps folder. Its summary includes how many overlaps involving complexes name matching misses.
 - Added a `paper/` folder with the analysis scripts for the DONA paper.
+- `dona_consensus_changes()` now asks for three agreeing tools by default instead of two, and the pipeline has a separate `min_tools_changes` setting in `config.R`. In the IFN-beta and adult AML datasets, changes called by two tools were no better supported by the measured expression change than changes called by one tool, while changes called by three or more were clearly better supported. Overlaps within a condition still use `min_tools`, which is unchanged.
 
 # DONA 0.2.0
 
