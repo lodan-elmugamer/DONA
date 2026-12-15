@@ -14,6 +14,12 @@
 # malignant subtypes are pooled into one group and the two T
 # cell groups are joined.
 #
+# A marrow at diagnosis is full of blasts and a marrow during
+# treatment is not, so the two conditions hold very different
+# numbers of each cell group. Tools report more interactions
+# when they have more cells, so each group is cut down to the
+# same number of cells in both conditions.
+#
 # The download is kept, so the script can be stopped and
 # started again.
 #
@@ -37,6 +43,8 @@ pool_malignant <- TRUE        # treat the malignant subtypes as one group
 group_renaming <- c(CTL = "T") # cytotoxic T cells joined with the other T cells
 normal_groups <- c("T", "NK", "B")
 min_cells <- 50               # cells a group needs in each condition, counting all patients together
+balance_conditions <- TRUE    # use the same number of cells per group in both conditions
+pipeline_seed_for_balancing <- 123
 
 # set folders
 data_folder <- path.expand(adult_aml_folder)
@@ -132,7 +140,8 @@ save_table(paired, "06_adult_aml_samples")
 # Part 4: build one object holding both conditions
 # ------------------------------------------------------------
 
-object_file <- file.path(data_folder, "adult_aml.rds")
+full_object_file <- file.path(data_folder, "adult_aml_all.rds")  # every cell that was read
+object_file <- file.path(data_folder, "adult_aml.rds")            # the object DONA is run on
 
 # read one sample into a Seurat object
 read_sample <- function(sample_name, condition, patient) {
@@ -151,9 +160,9 @@ read_sample <- function(sample_name, condition, patient) {
   RenameCells(seurat_object, add.cell.id = sample_name)
 }
 
-if (file.exists(object_file)) {
-  cat("Object already built:", object_file, "\n")
-  combined <- readRDS(object_file)
+if (file.exists(full_object_file)) {
+  cat("Reading the object built earlier\n")
+  combined <- readRDS(full_object_file)
 } else {
   samples <- bind_rows(data.frame(sample = paired$diagnosis_sample, condition = "Diagnosis", patient = paired$patient, stringsAsFactors = FALSE),
                        data.frame(sample = paired$treated_sample, condition = "OnTreatment", patient = paired$patient, stringsAsFactors = FALSE))
@@ -163,15 +172,31 @@ if (file.exists(object_file)) {
   })
   combined <- JoinLayers(merge(objects[[1]], objects[-1]))
   combined <- NormalizeData(combined, verbose = FALSE)
-
-  # keep cell groups with enough cells in both conditions, counting all patients together
-  counts <- combined@meta.data %>% count(cell_group, condition)
-  kept_groups <- counts %>% group_by(cell_group) %>% summarise(n_conditions = sum(n >= min_cells), .groups = "drop") %>% filter(n_conditions == 2) %>% pull(cell_group)
-  dropped <- setdiff(unique(combined$cell_group), kept_groups)
-  if (length(dropped) > 0) cat("Too few cells, dropped:", paste(dropped, collapse = ", "), "\n")
-  combined <- subset(combined, cells = colnames(combined)[combined$cell_group %in% kept_groups])
-  saveRDS(combined, object_file)
+  saveRDS(combined, full_object_file)
 }
+
+# keep cell groups with enough cells in both conditions, counting all patients together
+counts <- combined@meta.data %>% count(cell_group, condition)
+kept_groups <- counts %>% group_by(cell_group) %>% summarise(n_conditions = sum(n >= min_cells), .groups = "drop") %>% filter(n_conditions == 2) %>% pull(cell_group)
+dropped <- setdiff(unique(combined$cell_group), kept_groups)
+if (length(dropped) > 0) cat("Too few cells, dropped:", paste(dropped, collapse = ", "), "\n")
+keep_cells <- colnames(combined)[combined$cell_group %in% kept_groups]
+
+# cut each group down to the same number of cells in both conditions
+if (balance_conditions) {
+  set.seed(pipeline_seed_for_balancing)
+  metadata <- combined@meta.data[keep_cells, , drop = FALSE]
+  metadata$cell <- rownames(metadata)
+  keep_cells <- unlist(lapply(split(metadata, metadata$cell_group), function(group_cells) {
+    per_condition <- split(group_cells$cell, group_cells$condition)
+    n <- min(lengths(per_condition))
+    unlist(lapply(per_condition, function(cells) sample(cells, n)))
+  }), use.names = FALSE)
+  cat("Balanced to", length(keep_cells), "cells\n")
+}
+
+combined <- subset(combined, cells = keep_cells)
+saveRDS(combined, object_file)
 
 # ------------------------------------------------------------
 # Part 5: report
