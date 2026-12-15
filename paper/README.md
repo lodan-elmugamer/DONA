@@ -3,39 +3,47 @@
 Scripts that produce the tables and figures for the DONA paper. They are not
 part of the R package.
 
-1. Run DONA on each dataset (see the main README), for example PBMC3K and the
-   IFN-beta stimulated PBMCs (`SeuratData::InstallData("ifnb")`).
-2. Edit the paths in `paper_config.R`.
-3. In R, set this folder as the working directory and run the scripts in order:
+Edit the paths in `paper_config.R` first. Scripts that are slow are written so
+they can be stopped and started again, and they skip work that already
+finished.
 
-```r
-setwd("path/to/DONA/paper")
-source("01_consensus_changes.R")  # single-tool vs consensus condition changes (IFNB)
-source("02_complex_matching.R")   # name vs gene matching across datasets
-source("03_stability.R")          # subsampling stability (reruns DONA, slow)
-source("04_liana_comparison.R")   # DONA consensus vs each tool alone, including LIANA (IFNB)
-```
+## Scripts that produce DONA runs
 
-`05_paml_patients.R` reruns DONA for each paediatric AML patient with a
-diagnosis and a relapse sample. It takes many hours, so run it from Terminal:
+Run these from Terminal, since they take a while. `caffeinate` stops a Mac from
+sleeping.
 
 ```bash
 cd path/to/DONA/paper
+
+# each paediatric AML patient separately, diagnosis against relapse (many hours)
 caffeinate -i Rscript 05_paml_patients.R
-```
 
-`06_adult_aml_prepare.R` downloads van Galen et al. (2019) from GEO and builds
-two comparisons from it: healthy donor marrow against AML at diagnosis, and
-diagnosis against on-treatment. `07_adult_aml_run.R` runs DONA on both.
-
-```bash
+# adult AML: downloads van Galen et al. (2019) and builds two comparisons,
+# healthy donor marrow against AML at diagnosis, and diagnosis against on-treatment
 Rscript 06_adult_aml_prepare.R
 caffeinate -i Rscript 07_adult_aml_run.R
+
+# the whole paediatric AML cohort pooled, diagnosis against relapse
+caffeinate -i Rscript 08_paml_pooled_run.R
 ```
 
-`08_change_benchmark.R` repeats the test in script 01 on every two-condition
-dataset that has a finished run, so the result is not tied to one dataset.
+PBMC3K and the IFN-beta stimulated PBMCs (`SeuratData::InstallData("ifnb")`)
+are run through DONA directly, as described in the main README.
+
+## Scripts that analyse the runs
+
+Run these after the runs above exist. Datasets without a finished run are
+skipped, so they work with whatever is ready.
 
 ```r
-source("08_change_benchmark.R")
+setwd("path/to/DONA/paper")
+source("01_consensus_changes.R")   # single-tool vs consensus condition changes (IFN-beta)
+source("02_complex_matching.R")    # name vs gene matching, every dataset
+source("03_stability.R")           # subsampling stability (reruns DONA, slow)
+source("04_liana_comparison.R")    # DONA consensus vs each tool alone, including LIANA
+source("09_change_benchmark.R")    # script 01's test repeated on every two-condition dataset
+source("10_figure1_workflow.R")    # the workflow diagram, uses no data
 ```
+
+Outputs (CSV tables, PNG and PDF figures) are written to the `paper_output`
+folder set in `paper_config.R`.

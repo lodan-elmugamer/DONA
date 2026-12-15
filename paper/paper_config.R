@@ -11,8 +11,12 @@ library(dplyr)
 library(ggplot2)
 
 # finished DONA runs (the results_folder of each analysis)
+# runs that are not there yet are skipped by the scripts that loop over them
 results_folders <- c(PBMC3K = "~/Desktop/DONA_test/results",
-                     IFNB = "~/Desktop/DONA_ifnb/results")
+                     IFNB = "~/Desktop/DONA_ifnb/results",
+                     pAML = "~/Desktop/DONA_pAML/results",
+                     "Adult AML, healthy vs AML" = "~/Desktop/DONA_adult_aml/results_healthy",
+                     "Adult AML, on treatment" = "~/Desktop/DONA_adult_aml/results_treatment")
 
 # Seurat objects used for those runs
 seurat_files <- c(PBMC3K = "~/Desktop/DONA_test/pbmc3k.rds",

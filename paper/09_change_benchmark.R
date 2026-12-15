@@ -1,5 +1,5 @@
 # ============================================================
-# Script: 08_change_benchmark.R
+# Script: 09_change_benchmark.R
 #
 # Purpose:
 # This script repeats the test in 01_consensus_changes.R on
@@ -50,7 +50,7 @@ change_counts <- bind_rows(lapply(names(datasets), function(name) {
   consensus_counts <- bind_rows(lapply(2:4, function(k) changes %>% filter(n_tools >= k) %>% count(change_category) %>% mutate(method = paste0("Agreed by ", k, "+ tools"))))
   bind_rows(tool_counts, consensus_counts) %>% mutate(dataset = name)
 }))
-save_table(change_counts, "08_change_counts")
+save_table(change_counts, "09_change_counts")
 cat("\nChanges called, per dataset:\n")
 print(change_counts %>% tidyr::pivot_wider(names_from = change_category, values_from = n, values_fill = 0), n = 50)
 
@@ -60,7 +60,7 @@ print(change_counts %>% tidyr::pivot_wider(names_from = change_category, values_
 combinations <- bind_rows(lapply(names(datasets), function(name) {
   all_changes[[name]]$changes %>% filter(n_tools >= 2) %>% count(n_tools, methods) %>% mutate(dataset = name)
 })) %>% arrange(dataset, n_tools, desc(n))
-save_table(combinations, "08_method_combinations")
+save_table(combinations, "09_method_combinations")
 
 cat("\nMost common combinations at each level of agreement:\n")
 print(combinations %>% group_by(dataset, n_tools) %>% slice_max(n, n = 3, with_ties = FALSE) %>% ungroup() %>% select(dataset, n_tools, methods, n), n = 40)
@@ -70,7 +70,7 @@ two_tool_share <- combinations %>% filter(n_tools == 2) %>% group_by(dataset) %>
   summarise(two_tool_changes = sum(n),
             with_liana = sum(n[grepl("LIANA", methods)]),
             liana_percent = round(100 * sum(n[grepl("LIANA", methods)]) / sum(n), 1), .groups = "drop")
-save_table(two_tool_share, "08_two_tool_composition")
+save_table(two_tool_share, "09_two_tool_composition")
 cat("\nHow much of the two-tool level involves LIANA:\n")
 print(two_tool_share, row.names = FALSE)
 
@@ -121,7 +121,7 @@ expression_results <- bind_rows(lapply(names(datasets), function(name) {
     mutate(ligand_log2fc = get_log2fc(means, ligand_key, source, d$conditions),
            receptor_log2fc = get_log2fc(means, receptor_key, target, d$conditions)) %>% ungroup() %>%
     mutate(dataset = name)
-  save_table(changes, paste0("08_changes_with_expression_", gsub("[^A-Za-z0-9]+", "_", name)))
+  save_table(changes, paste0("09_changes_with_expression_", gsub("[^A-Za-z0-9]+", "_", name)))
 
   # count each sender-ligand or receiver-receptor pair only once
   bind_rows(lapply(c("Appears", "Disappears"), function(category) {
@@ -133,7 +133,7 @@ expression_results <- bind_rows(lapply(names(datasets), function(name) {
 }))
 # several tests are run, so correct for that
 expression_results$fdr_wilcoxon <- p.adjust(expression_results$wilcoxon_p_3plus_vs_1, method = "BH")
-save_table(expression_results, "08_change_expression_tests")
+save_table(expression_results, "09_change_expression_tests")
 cat("\nDo changes that more tools agree on show bigger expression changes?\n")
 cat("(medians are in the direction the call expects, so higher is better for both categories)\n")
 print(expression_results %>% select(dataset, change_category, gene, pairs_1_tool, pairs_3plus_tools, median_1_tool, median_2_tools, median_3plus_tools, wilcoxon_p_3plus_vs_1, fdr_wilcoxon), row.names = FALSE)
@@ -155,19 +155,19 @@ if (nrow(matching) > 0) {
               complex_missed_by_names = sum(complex_overlaps_missed_by_names),
               complex_missed_percent = round(100 * sum(complex_overlaps_missed_by_names) / sum(overlaps_with_complexes), 1),
               .groups = "drop")
-  save_table(matching_summary, "08_matching_by_dataset")
+  save_table(matching_summary, "09_matching_by_dataset")
   cat("\nGene-level matching against name matching:\n")
   print(matching_summary, row.names = FALSE)
 }
 
 # draw the figures
 counts_plot <- ggplot(change_counts %>% mutate(method = factor(method, levels = unique(method))), aes(x = method, y = n, fill = change_category)) + geom_col(position = position_dodge(width = 0.8), width = 0.75) + facet_wrap(~dataset, scales = "free_x") + scale_y_log10() + scale_fill_manual(values = change_colours) + theme_classic() + theme(axis.text.x = element_text(angle = 35, hjust = 1)) + labs(title = "Condition changes called by single tools and by consensus", x = NULL, y = "Interactions (log scale)", fill = NULL)
-save_plot(counts_plot, "08_change_counts", width = 4 + 3 * length(datasets), height = 5)
+save_plot(counts_plot, "09_change_counts", width = 4 + 3 * length(datasets), height = 5)
 
 plot_data <- expression_results %>% select(dataset, change_category, gene, median_1_tool, median_2_tools, median_3plus_tools) %>% tidyr::pivot_longer(starts_with("median_"), names_to = "support", values_to = "median_effect") %>% mutate(support = factor(sub("^median_", "", support), levels = c("1_tool", "2_tools", "3plus_tools"), labels = c("1 tool", "2 tools", "3+ tools")))
 
 trend_plot <- ggplot(plot_data, aes(x = support, y = median_effect, fill = change_category)) + geom_col(position = position_dodge(width = 0.8), width = 0.7) + facet_grid(gene ~ dataset) + scale_fill_manual(values = change_colours) + theme_classic() + labs(title = "Do changes more tools agree on move further in the expected direction?", subtitle = "Median log2 fold change, flipped for disappearing interactions so higher is better", x = "Tools that agree", y = "Median effect", fill = NULL)
-save_plot(trend_plot, "08_change_expression_trend", width = 4 + 3 * length(datasets), height = 5.5)
+save_plot(trend_plot, "09_change_expression_trend", width = 4 + 3 * length(datasets), height = 5.5)
 
 old_trend_plot <- ggplot(expression_results, aes(x = gene, y = spearman_rho, fill = change_category)) + geom_hline(yintercept = 0, linetype = "dashed", colour = "grey50") + geom_col(position = position_dodge(width = 0.8), width = 0.7) + facet_wrap(~dataset) + scale_fill_manual(values = change_colours) + theme_classic() + labs(title = "More agreeing tools, bigger real expression change", subtitle = "Spearman correlation between the number of agreeing tools and the gene's fold change", x = NULL, y = "Spearman rho", fill = NULL)
-save_plot(old_trend_plot, "08_change_expression_spearman", width = 4 + 3 * length(datasets), height = 4.5)
+save_plot(old_trend_plot, "09_change_expression_spearman", width = 4 + 3 * length(datasets), height = 4.5)
