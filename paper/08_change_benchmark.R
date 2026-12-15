@@ -131,10 +131,12 @@ expression_results <- bind_rows(lapply(names(datasets), function(name) {
     bind_rows(trend_test(ligands, name, category, "ligand"), trend_test(receptors, name, category, "receptor"))
   }))
 }))
+# several tests are run, so correct for that
+expression_results$fdr_wilcoxon <- p.adjust(expression_results$wilcoxon_p_3plus_vs_1, method = "BH")
 save_table(expression_results, "08_change_expression_tests")
 cat("\nDo changes that more tools agree on show bigger expression changes?\n")
 cat("(medians are in the direction the call expects, so higher is better for both categories)\n")
-print(expression_results %>% select(dataset, change_category, gene, pairs_1_tool, pairs_3plus_tools, median_1_tool, median_2_tools, median_3plus_tools, wilcoxon_p_3plus_vs_1), row.names = FALSE)
+print(expression_results %>% select(dataset, change_category, gene, pairs_1_tool, pairs_3plus_tools, median_1_tool, median_2_tools, median_3plus_tools, wilcoxon_p_3plus_vs_1, fdr_wilcoxon), row.names = FALSE)
 cat("\nSpearman across all levels:\n")
 print(expression_results %>% select(dataset, change_category, gene, spearman_rho, spearman_p), row.names = FALSE)
 
