@@ -13,7 +13,8 @@ DONA runs **CellChat**, **CellPhoneDB**, **LIANA** and **SingleCellSignalR**, th
 2. translates every ligand and receptor into its genes, so a complex is matched across tools even when each tool names it differently (for example CellChat's `TGFbR1_R2`, CellPhoneDB's `TGFbeta_receptor1` and LIANA's `TGFBR1_TGFBR2`),
 3. finds interactions supported by several tools,
 4. checks that the ligand genes are expressed in the sending cells and the receptor genes in the receiving cells,
-5. compares two conditions (for example before and after treatment) and labels interactions as appearing, disappearing or present in both.
+5. compares two conditions (for example before and after treatment) and labels interactions as appearing, disappearing or present in both,
+6. reports which of those changes several tools agree on.
 
 DONA was developed for an MSc thesis at the University of Edinburgh on therapy-associated changes in cell-cell communication in paediatric acute myeloid leukaemia.
 
@@ -45,9 +46,15 @@ Open `my_DONA_analysis/config.R` and set at least:
 - `celltype_column`: the metadata column with cell groups
 - `condition_column` and `condition_names`: optional, for comparing conditions
 
-The same file holds the thresholds (`pvalue_cutoff`, `min_tools` and others) and optional sender and receiver groups to focus on.
+The same file holds the thresholds and the optional sender and receiver groups to focus on. The ones worth knowing about are `pvalue_cutoff`, `min_tools` for how many tools must report an interaction, and `min_tools_changes` for how many must agree on a condition change.
 
-Then run the three stages:
+Then run the whole thing in one call:
+
+```r
+dona_run_all("my_DONA_analysis", venv = "/path/to/cellphonedb-venv")
+```
+
+Or run the three stages separately, which is useful when one of them fails:
 
 ```r
 # CellChat, LIANA and SingleCellSignalR, and the CellPhoneDB input files
@@ -72,7 +79,15 @@ dona_lr_key(c("TGFbeta_receptor1", "TGFBR2_TGFBR1"), cpdb_map)
 ranked <- dona_rank_interactions(my_tool_results, higher_is_better = TRUE)
 overlaps <- dona_find_overlaps(all_tools_long, min_tools = 2)
 changes <- dona_classify_changes(all_tools_long, c("diagnosis", "relapse"))
+
+# condition changes that several tools agree on
+dona_consensus_changes(changes)
+
+# how many overlaps matching on genes finds that matching on names misses
+dona_matching_report(all_tools_long)$summary
 ```
+
+`dona_consensus_changes()` asks for three agreeing tools by default. Changes called by only two tools were no better supported by the measured expression change than changes called by a single tool, partly because LIANA re-implements scoring from two of the other tools, so two of them agreeing is not always independent evidence.
 
 ## Citation
 
