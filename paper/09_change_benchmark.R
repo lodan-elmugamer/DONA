@@ -20,7 +20,7 @@ datasets <- list(
   "IFN-beta" = list(results = results_folders[["IFNB"]], seurat = seurat_files[["IFNB"]],
                     celltype_column = "seurat_annotations", condition_column = "stim",
                     conditions = c("CTRL", "STIM")),
-  "Paediatric AML" = list(results = paml_results, seurat = paml_file,
+  "Paediatric AML" = list(results = paml_results, seurat = paml_pooled_file,
                           celltype_column = "analysis_group_fixed", condition_column = "condition",
                           conditions = c("Diagnosis", "Relapse")),
   "Adult AML, healthy vs AML" = list(results = file.path(adult_aml_folder, "results_healthy"), seurat = file.path(adult_aml_folder, "adult_healthy.rds"),
@@ -113,6 +113,8 @@ expression_results <- bind_rows(lapply(names(datasets), function(name) {
   cat("\nReading expression for", name, "\n")
   changes <- all_changes[[name]]$changes
   seurat_object <- readRDS(path.expand(d$seurat))
+  # an object merged from several samples keeps one layer per sample
+  if (length(SeuratObject::Layers(seurat_object, search = "data")) > 1) seurat_object <- SeuratObject::JoinLayers(seurat_object)
   all_genes <- unique(unlist(strsplit(c(changes$ligand_key, changes$receptor_key), "_")))
   means <- group_means(seurat_object, all_genes, d$celltype_column, d$condition_column)
   rm(seurat_object); invisible(gc())

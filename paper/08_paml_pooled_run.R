@@ -30,7 +30,7 @@ balance_seed <- 123
 
 # set folders
 data_folder <- dirname(path.expand(paml_file))
-object_file <- file.path(data_folder, "paml_pooled.rds")
+object_file <- path.expand(paml_pooled_file)
 project_folder <- file.path(data_folder, "analysis")
 results_folder <- path.expand(paml_results)
 
