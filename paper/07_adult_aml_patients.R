@@ -30,8 +30,8 @@ source("paper_config.R")
 # dataset settings
 celltype_column <- "cell_group"
 conditions <- c("Diagnosis", "OnTreatment")
-malignant_pattern <- "-like$"
-normal_groups <- c("T", "CTL", "NK", "B")
+malignant_pattern <- "-like$|^Malignant$"  # pooled or per-subtype, as built by 06
+normal_groups <- c("T", "NK", "B")
 
 # set folders
 patients_folder <- file.path(path.expand(adult_aml_folder), "patients")
