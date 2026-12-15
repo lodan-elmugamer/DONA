@@ -34,6 +34,9 @@ library(Seurat)
 # dataset settings
 geo_url <- "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE116nnn/GSE116256/suppl/GSE116256_RAW.tar"
 diagnosis_label <- "D0"        # timepoint that marks the diagnosis sample
+healthy_pattern <- "^BM"       # healthy donor samples are named BM1, BM2 and so on
+patient_pattern <- "^AML"      # AML patient samples are named AML1012, AML210A and so on
+# anything matching neither is a cell line (MUTZ3, OCI-AML3) and is left out
 
 # cell groups
 # van Galen marks malignant cells with a -like suffix (HSC-like, GMP-like and so on)
@@ -71,11 +74,14 @@ sample_files$kind <- ifelse(grepl("\\.anno\\.txt\\.gz$", sample_files$path), "an
 sample_files$sample <- sub("\\.(dem|anno)\\.txt\\.gz$", "", sub("^GSM[0-9]+_", "", basename(sample_files$path)))
 sample_files$donor <- sub("-.*$", "", sample_files$sample)
 sample_files$timepoint <- ifelse(grepl("-", sample_files$sample), sub("^[^-]*-", "", sample_files$sample), "")
-sample_files$is_aml <- grepl("^AML", sample_files$donor)
+sample_files$is_aml <- grepl(patient_pattern, sample_files$donor)
+sample_files$is_healthy <- grepl(healthy_pattern, sample_files$donor)
 
-samples <- unique(sample_files[, c("sample", "donor", "timepoint", "is_aml")])
-cat("Samples found:", nrow(samples), "-", sum(samples$is_aml), "from AML patients and", sum(!samples$is_aml), "from healthy donors\n")
-cat("Healthy donor samples:", paste(samples$sample[!samples$is_aml], collapse = ", "), "\n")
+samples <- unique(sample_files[, c("sample", "donor", "timepoint", "is_aml", "is_healthy")])
+cat("Samples found:", nrow(samples), "-", sum(samples$is_aml), "from AML patients and", sum(samples$is_healthy), "from healthy donors\n")
+cat("Healthy donor samples:", paste(samples$sample[samples$is_healthy], collapse = ", "), "\n")
+left_out <- samples$sample[!samples$is_aml & !samples$is_healthy]
+if (length(left_out) > 0) cat("Not a patient or a healthy donor, left out:", paste(left_out, collapse = ", "), "\n")
 
 # ------------------------------------------------------------
 # Part 2: read everything into one object
@@ -119,6 +125,7 @@ read_sample <- function(sample_name) {
   seurat_object$donor <- samples$donor[samples$sample == sample_name]
   seurat_object$timepoint <- samples$timepoint[samples$sample == sample_name]
   seurat_object$is_aml <- samples$is_aml[samples$sample == sample_name]
+  seurat_object$is_healthy <- samples$is_healthy[samples$sample == sample_name]
   RenameCells(seurat_object, add.cell.id = sample_name)
 }
 
@@ -180,11 +187,13 @@ finish_comparison <- function(cells, name) {
 # that normal and leukaemic cells of the same hierarchy position are compared.
 # lymphocytes are not leukaemic in AML and are used as they are.
 cat("\nhealthy: healthy donors against AML at diagnosis\n")
-healthy_cells <- colnames(all_cells)[!all_cells$is_aml]
-aml_diagnosis <- colnames(all_cells)[all_cells$is_aml & all_cells$timepoint == diagnosis_label &
+healthy_cells <- colnames(all_cells)[grepl(healthy_pattern, all_cells$donor)]
+aml_diagnosis <- colnames(all_cells)[grepl(patient_pattern, all_cells$donor) & all_cells$timepoint == diagnosis_label &
                                        (all_cells$malignant | all_cells$cell_group %in% lymphoid_groups)]
 healthy_comparison <- subset(all_cells, cells = c(healthy_cells, aml_diagnosis))
-healthy_comparison$condition <- ifelse(healthy_comparison$is_aml, "AML", "Healthy")
+healthy_comparison$condition <- ifelse(grepl(healthy_pattern, healthy_comparison$donor), "Healthy", "AML")
+cat("  healthy donors:", paste(sort(unique(healthy_comparison$sample[healthy_comparison$condition == "Healthy"])), collapse = ", "), "\n")
+cat("  AML patients:", length(unique(healthy_comparison$donor[healthy_comparison$condition == "AML"])), "\n")
 finish_comparison(healthy_comparison, "healthy")
 rm(healthy_comparison); invisible(gc())
 
