@@ -65,4 +65,4 @@ for (name in names(comparisons)) {
   invisible(gc())
 }
 
-cat("\nDone. Now run 08_change_benchmark.R\n")
+cat("\nDone. Now run 09_change_benchmark.R\n")
