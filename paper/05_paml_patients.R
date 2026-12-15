@@ -2,24 +2,15 @@
 # Script: 05_paml_patients.R
 #
 # Purpose:
-# This script checks the paediatric AML findings patient by
-# patient. DONA is run separately for every patient who has both
-# a diagnosis and a relapse sample, and the script counts how
-# many patients show each cohort-level finding.
+# This script runs DONA on each paediatric AML patient who has
+# both a diagnosis and a relapse sample, and counts how many
+# patients show each of the cohort findings.
 #
-# This avoids pooling cells from different patients, so a finding
-# driven by one patient can be spotted.
-#
-# Patients that already finished are skipped, so the script can
-# be stopped and started again. A patient that fails is logged
-# and the script moves on to the next one.
-#
-# Run it from the paper folder in Terminal so it keeps going
-# overnight (caffeinate stops the Mac from sleeping):
-#   caffeinate -i Rscript 05_paml_patients.R
+# Patients that already finished are skipped and failures are
+# logged, so the script can be stopped and started again.
 #
 # Output:
-# Patient runs, tables and figure saved to:
+# Patient runs, tables and a figure are saved to:
 # the folder set in paper_config.R
 # ============================================================
 
@@ -53,10 +44,7 @@ runs_folder <- file.path(paper_output, "paml_patient_runs")
 dir.create(runs_folder, recursive = TRUE, showWarnings = FALSE)
 log_file <- file.path(runs_folder, "failed_patients.csv")
 
-# ------------------------------------------------------------
-# Part 1: make one Seurat object per patient
-# ------------------------------------------------------------
-
+# make one Seurat object per patient
 # finished marker of a patient run
 finished_file <- function(patient) file.path(runs_folder, patient, "results", "comparison", "consensus_condition_changes.csv")
 patient_file <- function(patient) file.path(runs_folder, patient, "patient.rds")
@@ -116,10 +104,7 @@ if (length(missing_files) > 0) {
 rm(seurat_object)
 invisible(gc())
 
-# ------------------------------------------------------------
-# Part 2: run DONA on each patient
-# ------------------------------------------------------------
-
+# run DONA on each patient
 # turn an R vector into text for config.R
 as_config_text <- function(x) paste0("c(", paste0('"', x, '"', collapse = ", "), ")")
 
@@ -163,10 +148,7 @@ for (patient in paired_patients) {
   invisible(gc())
 }
 
-# ------------------------------------------------------------
-# Part 3: count patients supporting each finding
-# ------------------------------------------------------------
-
+# count the patients supporting each finding
 finished_patients <- paired_patients[file.exists(finished_file(paired_patients))]
 cat("\nFinished patients:", length(finished_patients), "of", length(paired_patients), "\n")
 

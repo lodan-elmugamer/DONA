@@ -2,15 +2,9 @@
 # Script: 07_adult_aml_run.R
 #
 # Purpose:
-# This script runs DONA on every adult AML comparison built by
-# 06_adult_aml_prepare.R.
-#
-# Run it from the paper folder in Terminal so it keeps going
-# (caffeinate stops the Mac from sleeping):
-#   caffeinate -i Rscript 07_adult_aml_run.R
-#
-# Comparisons that already finished are skipped, so the script
-# can be stopped and started again.
+# This script runs DONA on each adult AML comparison built by
+# 06_adult_aml_prepare.R. Comparisons that already finished are
+# skipped, so the script can be stopped and started again.
 #
 # Output:
 # One DONA results folder per comparison, inside the adult AML

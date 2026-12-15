@@ -29,10 +29,7 @@ classified <- read_comparison(results_folders[[dataset]], "all_tools_classified_
 # combine the tools: how many tools call the same change
 changes <- dona_consensus_changes(classified, min_tools = 1)
 
-# ------------------------------------------------------------
-# Part 1: number of changes per tool and by consensus
-# ------------------------------------------------------------
-
+# count the changes called by each tool and by consensus
 tool_counts <- classified %>% filter(change_category != "Present_in_both") %>% count(method, change_category)
 consensus_counts <- bind_rows(lapply(2:4, function(k) changes %>% filter(n_tools >= k) %>% count(change_category) %>% mutate(method = paste0("Agreed by ", k, "+ tools"))))
 change_counts <- bind_rows(tool_counts, consensus_counts) %>% mutate(method = factor(method, levels = unique(method)))
@@ -41,10 +38,7 @@ save_table(change_counts, "01_change_counts")
 counts_plot <- ggplot(change_counts, aes(x = method, y = n, fill = change_category)) + geom_col(position = position_dodge(width = 0.8), width = 0.75) + scale_y_log10() + scale_fill_manual(values = change_colours) + theme_classic() + theme(axis.text.x = element_text(angle = 30, hjust = 1)) + labs(title = "Condition changes called by single tools and by consensus", x = NULL, y = "Interactions (log scale)", fill = NULL)
 save_plot(counts_plot, "01_change_counts", width = 8, height = 4.5)
 
-# ------------------------------------------------------------
-# Part 2: do the ligand and receptor genes really change?
-# ------------------------------------------------------------
-
+# check whether the ligand and receptor genes really change
 # load Seurat object and calculate mean expression per cell group and condition
 seurat_object <- readRDS(path.expand(seurat_files[[dataset]]))
 all_genes <- unique(unlist(strsplit(c(changes$ligand_key, changes$receptor_key), "_")))
@@ -95,10 +89,7 @@ save_table(unique_pairs, "01_change_expression_tests_deduplicated")
 cat("\nCounting each sender-ligand / receiver-receptor pair once:\n")
 print(unique_pairs, row.names = FALSE)
 
-# ------------------------------------------------------------
-# Part 3: are the agreed changes known interferon genes?
-# ------------------------------------------------------------
-
+# check the agreed changes against known interferon genes
 # load interferon response genes (MSigDB Hallmark)
 if (!requireNamespace("msigdbr", quietly = TRUE)) install.packages("msigdbr")
 hallmark <- tryCatch(msigdbr::msigdbr(species = "Homo sapiens", collection = "H"), error = function(e) msigdbr::msigdbr(species = "Homo sapiens", category = "H"))

@@ -3,27 +3,18 @@
 #
 # Purpose:
 # This script downloads the adult AML dataset (van Galen et al.
-# 2019, GSE116256) and builds two comparisons from it:
+# 2019) and builds two comparisons from it: healthy donor marrow
+# against AML at diagnosis, and diagnosis against on-treatment.
 #
-# 1. healthy    healthy donor marrow against AML at diagnosis.
-#               The leukaemic cells are compared with the
-#               healthy cells of the same hierarchy position,
-#               so the full range of cell groups is available.
-# 2. treatment  diagnosis against on-treatment, for patients
-#               who have both. A marrow during treatment holds
-#               few blasts, so this one is small.
-#
-# A marrow at diagnosis and a marrow during treatment hold very
-# different numbers of each cell group, and tools report more
-# interactions when they have more cells, so each group is cut
-# down to the same number of cells in both conditions.
-#
-# Everything that is read is kept in one object, so the script
-# can be stopped and started again without reading the sample
-# files twice.
+# The samples hold few healthy lymphocytes, so the two T cell
+# groups are joined. A marrow at diagnosis and a marrow during
+# treatment also hold very different numbers of each cell group,
+# and tools report more interactions when they have more cells,
+# so each group is cut down to the same number of cells in both
+# conditions.
 #
 # Output:
-# One object per comparison and cell count tables saved to:
+# One object per comparison and cell counts are saved to:
 # the folder set in paper_config.R
 # ============================================================
 
@@ -52,10 +43,7 @@ data_folder <- path.expand(adult_aml_folder)
 raw_folder <- file.path(data_folder, "raw")
 dir.create(raw_folder, recursive = TRUE, showWarnings = FALSE)
 
-# ------------------------------------------------------------
-# Part 1: download and unpack
-# ------------------------------------------------------------
-
+# download and unpack the data
 tar_file <- file.path(data_folder, "GSE116256_RAW.tar")
 if (!file.exists(tar_file)) {
   cat("Downloading the dataset (about 70 MB)\n")
@@ -83,10 +71,7 @@ cat("Healthy donor samples:", paste(samples$sample[samples$is_healthy], collapse
 left_out <- samples$sample[!samples$is_aml & !samples$is_healthy]
 if (length(left_out) > 0) cat("Not a patient or a healthy donor, left out:", paste(left_out, collapse = ", "), "\n")
 
-# ------------------------------------------------------------
-# Part 2: read everything into one object
-# ------------------------------------------------------------
-
+# read every sample into one object
 # find the column holding the cell group in an annotation table
 find_celltype_column <- function(annotation) {
   known <- c("HSC", "Prog", "GMP", "ProMono", "Mono", "cDC", "pDC", "earlyEry", "lateEry", "ProB", "B", "Plasma", "T", "CTL", "NK")
@@ -145,10 +130,7 @@ if (file.exists(all_object_file)) {
 }
 cat("Cells read:", ncol(all_cells), "\n")
 
-# ------------------------------------------------------------
-# Part 3: build one object per comparison
-# ------------------------------------------------------------
-
+# build one object per comparison
 # keep groups with enough cells in both conditions, then cut each
 # group down to the same number of cells in both
 finish_comparison <- function(cells, name) {
@@ -182,10 +164,9 @@ finish_comparison <- function(cells, name) {
   invisible(cells)
 }
 
-# comparison 1: healthy donor marrow against AML at diagnosis
-# in the AML samples the leukaemic cells are used for the myeloid groups, so
-# that normal and leukaemic cells of the same hierarchy position are compared.
-# lymphocytes are not leukaemic in AML and are used as they are.
+# healthy donor marrow against AML at diagnosis
+# the leukaemic cells stand in for the myeloid groups, so normal and leukaemic
+# cells of the same hierarchy position are compared. lymphocytes are used as they are
 cat("\nhealthy: healthy donors against AML at diagnosis\n")
 healthy_cells <- colnames(all_cells)[grepl(healthy_pattern, all_cells$donor)]
 aml_diagnosis <- colnames(all_cells)[grepl(patient_pattern, all_cells$donor) & all_cells$timepoint == diagnosis_label &
@@ -197,9 +178,8 @@ cat("  AML patients:", length(unique(healthy_comparison$donor[healthy_comparison
 finish_comparison(healthy_comparison, "healthy")
 rm(healthy_comparison); invisible(gc())
 
-# comparison 2: diagnosis against on-treatment, for patients with both
-# the malignant subtypes are pooled here because a marrow during treatment
-# holds too few blasts to split them
+# diagnosis against on-treatment, for patients with both
+# the malignant subtypes are pooled because a treated marrow holds too few blasts
 cat("\ntreatment: diagnosis against on-treatment\n")
 aml_samples <- samples[samples$is_aml, , drop = FALSE]
 paired <- bind_rows(lapply(split(aml_samples, aml_samples$donor), function(rows) {
