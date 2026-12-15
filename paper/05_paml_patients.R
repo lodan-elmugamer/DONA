@@ -28,13 +28,14 @@ source("paper_config.R")
 
 # dataset settings
 celltype_column <- "analysis_group_fixed"
-sample_column <- "Patient_Sample"
+patient_column <- "Patient_ID"
+condition_column <- "Patient_Sample" # holds Diagnosis or Relapse
 conditions <- c("Diagnosis", "Relapse")
 min_cells <- 10 # a cell group needs this many cells in both samples of a patient
 
 # cell groups used in the thesis analysis
 malignant_groups <- c("Malignant_HSC", "Malignant_Progenitor")
-normal_groups <- c("Normal_CD4_Naive", "Normal_CD8_Memory", "Normal_NK", "Normal_B_Cell")
+normal_groups <- c("Normal_CD4_Naive", "Normal_CD8_Memory", "Normal_NK_fixed", "Normal_B_Cell")
 
 # cohort-level findings to check in each patient
 # receptors list every name the receptor can appear under
@@ -64,15 +65,14 @@ patient_file <- function(patient) file.path(runs_folder, patient, "patient.rds")
 # and the object is only loaded when a patient file is still missing
 metadata_file <- file.path(runs_folder, "metadata.rds")
 seurat_object <- NULL
-if (file.exists(metadata_file)) {
-  metadata <- readRDS(metadata_file)
-} else {
+if (file.exists(metadata_file)) metadata <- readRDS(metadata_file)
+if (!file.exists(metadata_file) || !patient_column %in% colnames(metadata)) {
   seurat_object <- readRDS(path.expand(paml_file))
-  metadata <- seurat_object@meta.data[, c(sample_column, celltype_column)]
-  metadata$patient <- sub("_[^_]*$", "", metadata[[sample_column]])
-  metadata$condition <- sub(".*_", "", metadata[[sample_column]])
+  metadata <- seurat_object@meta.data[, c(patient_column, condition_column, celltype_column)]
   saveRDS(metadata, metadata_file)
 }
+metadata$patient <- gsub("[^A-Za-z0-9]+", "_", as.character(metadata[[patient_column]]))
+metadata$condition <- as.character(metadata[[condition_column]])
 
 # patients with both a diagnosis and a relapse sample
 patient_conditions <- table(metadata$patient, metadata$condition)
@@ -87,10 +87,10 @@ save_table(cell_counts, "05_paml_cell_counts")
 
 # keep groups with enough cells in both samples of a patient
 kept_groups <- cell_counts %>% group_by(patient, group) %>% summarise(n_conditions = sum(n >= min_cells), .groups = "drop") %>% filter(n_conditions == 2)
-usable <- sapply(paired_patients, function(p) {
+usable <- vapply(paired_patients, function(p) {
   groups <- kept_groups$group[kept_groups$patient == p]
   any(groups %in% malignant_groups) && any(groups %in% normal_groups)
-})
+}, logical(1))
 if (any(!usable)) {
   cat("Skipped (not enough malignant or normal cells):", paste(paired_patients[!usable], collapse = ", "), "\n")
   save_table(data.frame(patient = paired_patients[!usable]), "05_paml_skipped_patients")
@@ -229,6 +229,20 @@ if (!is.null(all_changes) && nrow(all_changes) > 0) {
     summarise(patients = n_distinct(patient), cell_pairs = paste(unique(paste(source, "to", target)), collapse = "; "), .groups = "drop") %>%
     arrange(desc(patients))
   save_table(recurring_changes, "05_paml_recurring_changes")
+
+  # does a change go the same way in most patients?
+  # (patients where it appears vs disappears, tested with a sign test)
+  direction <- recurring_changes %>%
+    group_by(ligand_key, receptor_key) %>%
+    summarise(appears = sum(patients[change_category == "Appears"]),
+              disappears = sum(patients[change_category == "Disappears"]), .groups = "drop") %>%
+    filter(appears + disappears >= 3) %>%
+    mutate(p_value = as.numeric(mapply(function(a, d) binom.test(a, a + d)$p.value, appears, disappears)),
+           fdr = p.adjust(p_value, method = "BH")) %>%
+    arrange(p_value)
+  save_table(direction, "05_paml_change_direction")
+  cat("\nChanges that go the same way in most patients:\n")
+  print(head(direction, 10))
   cat("\nChanges found in the most patients:\n")
   print(head(recurring_changes, 15))
 }
